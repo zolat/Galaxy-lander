@@ -81,7 +81,7 @@ When work is fanned out to sub-agents or workflows, pick the model and the effor
 | Coordination: the main session that plans, launches and checks the work | Top tier | Session setting |
 | The step function, contact and the landing rule (`src/core/step.ts`, `collide.ts`, `landing.ts`), and the deterministic maths (`maths.ts`): build | `opus` | xhigh |
 | The same: verify | Top tier | high |
-| Client sync and the race clock (`src/net/sync.ts`, `src/game/clock.ts`): verify | Top tier | high |
+| Client sync and the race clock (`src/net/clockSync.ts`, `snapshots.ts`, `src/game/clock.ts`): verify | Top tier | high |
 | Other core logic (route rules, run records, prediction, autopilot, fuzz, validator, goldens): build and verify | `opus` | high |
 | Net protocol and room, game, render, UI, editor, native, server adapters, tooling: build and verify | `opus` | high |
 | Milestone review: one finder for physics and numerics, one for controls and feel, one for multiplayer fairness | Top tier | high |

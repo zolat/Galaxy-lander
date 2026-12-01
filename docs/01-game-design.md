@@ -39,7 +39,7 @@ Each is the plan's recommendation with its reason. The first eight shape the arc
 6. **A race's clock is the world's tick.** The world is at tick 0 at GO for every racer, so a moving moon is in the same place for everyone and for every attempt. Times are whole ticks (1/120 s). A restart puts the world back to the start.
 7. **The world does not pause.** It runs through the countdown (from a negative tick) and while a lander sits on a pad. A menu over a single-player race pauses it. Nothing pauses a multiplayer race.
 8. **One tank per leg, refilled on a pad.** Fuel is spent by throttle. Landing on a pad that refuels fills the tank. An empty tank leaves you coasting, which may still be survivable.
-9. **A crash costs time, not the race.** After a crash, a hazard or leaving the boundary, the lander is put back on the last pad it landed on with a full tank after a short delay, and the clock keeps running. Respawn is also a button, for a racer out of fuel in orbit.
+9. **A crash costs time, not the race.** After a crash, a hazard or leaving the boundary, the lander is put back on its checkpoint after a short delay, and the clock keeps running. The checkpoint is the last refuelling pad it landed on: the lander returns there with a full tank and with the route as it stood at that landing, so anything flown since is flown again. Respawn is also a button, for a racer out of fuel.
 10. **The preview is honest.** A dotted line from the real step function shows where the lander goes if the engine is let go now, and stops at the first ground it meets. The speed it would arrive with is shown, coloured by whether that is a landing or a crash.
 11. **A run is a record.** Every run is kept as its track, its physics hash and its inputs tick by tick. That record is the ghost, the regression test, the bug report and later the proof behind a leaderboard time.
 12. **Multiplayer v1 is private rooms.** A short code, no accounts, generated call signs in place of typed names, no chat. Strangers are never matched. Reason: no moderation, no personal data, small server.
@@ -51,19 +51,19 @@ Each is the plan's recommendation with its reason. The first eight shape the arc
 |---|---|
 | GO | Tick 0. Every lander is landed on the start pad with a full tank. Throttle held through the countdown fires on tick 0 |
 | A ring is entered | It counts if it is the next item of the route. Entering one out of order does nothing |
-| Landed on a route pad | It counts if it is the next item of the route. The tank is refilled if the pad refuels. The pad becomes the respawn point |
-| Landed on a pad that is not on the route | A pit stop: refuel if the pad refuels, and it becomes the respawn point |
+| Landed on a route pad | It counts if it is the next item of the route. If the pad refuels, the tank is filled and the pad becomes the checkpoint |
+| Landed on a pad that is not on the route | A pit stop: if the pad refuels, the tank is filled and it becomes the checkpoint |
 | Landed on open ground | Nothing counts. Take off again |
 | Landed on the finish pad with the route complete | Finished. The time is the tick of the touchdown |
-| Crash, water, lava, star, black hole | Wrecked. After 1.5 s the lander is back on the last pad, landed, full tank. The clock keeps running |
+| Crash, water, lava, star, black hole | Wrecked. After 1.5 s the lander is back on the checkpoint pad, landed, full tank, with the route as it was at that checkpoint. The clock keeps running |
 | Crossed the track boundary | Lost in space. The same as a crash |
-| Tank empty and a closed orbit, or 30 s in the air with an empty tank | Stranded. The respawn button is offered. The lander keeps flying behind it |
+| Tank empty and a closed orbit, or 30 s in the air with an empty tank, or landed with an empty tank where nothing refuels | Stranded. The respawn button is offered. A lander in the air keeps flying behind it |
 | Respawn pressed | The same as a crash, at once |
 | Restart pressed (single player only) | A new attempt: the world back to the countdown, the clock to zero |
 
 Single player: the best time per track is kept with its run record. Medals are times in the track file. A finished run that beats the best becomes the ghost. Every track is open (progression is an open question).
 
-Multiplayer: the room's host picks the track. All racers start together on the same pad, drawn overlapping. The first to finish wins, places follow by finish tick, and equal ticks share a place. The race ends when everyone has finished or 30 s after the first finisher, whichever comes first, and anyone still flying is placed by route progress as DID NOT FINISH. After the results the room goes back to its lobby for a rematch or another track.
+Multiplayer: the room's host picks the track. All racers start together on the same pad, drawn overlapping. The first to finish wins, places follow by finish tick, and equal ticks share a place. The race ends when everyone has finished or left, or 30 s after the first finisher, or at the track's time cap, whichever comes first, and anyone still flying is placed by route progress as DID NOT FINISH. A racer who reloads the page or whose app is closed is out of that race and back for the next (`06-multiplayer.md`). After the results the room goes back to its lobby for a rematch or another track.
 
 ## Player-facing systems
 
@@ -74,7 +74,7 @@ Multiplayer: the room's host picks the track. All racers start together on the s
 - **Bodies.** Planet, sun, black hole and anchor, as in Planet Golf.
 - **Atmosphere.** A shell that drags the lander. Aerobraking saves fuel on the way down and costs speed on the way up.
 - **Wormholes.** Paired gates. The lander leaves the partner with the same velocity and heading.
-- **Ghosts.** Your best run, a medal's run, or a live rival, drawn faint and never in the way.
+- **Ghosts.** Your best run, or a live rival, drawn faint and never in the way.
 - **Flight readout.** Height above the nearest ground, speed into it and along it, tilt, fuel, and the flight state with the dominant body's name.
 
 ## The first series teaches in order
@@ -102,7 +102,8 @@ For the owner. Each has a simplest version that the build makes and marks `// OP
 - **The touch control.** M2 builds two behind one interface to judge by play: turn buttons with a throttle, and a stick that says which way to point and how hard to burn. One is kept, as Planet Golf kept one shot control.
 - **Whether the camera turns.** Fixed, as in Planet Golf, so a landing on the underside of a planet is flown upside down on screen, or turned so the nearest planet is always down. The plan is fixed, with a switch on the Tuning panel to try the other.
 - **An attitude assist.** Whether a lander with no turn input holds its angle to space (the plan) or to the local vertical, which keeps it upright as it rounds a planet.
-- **What a crash costs.** The plan is lost time only. Alternatives are a fixed time penalty or, in single player, an attempt that ends.
+- **What a crash costs.** The plan is lost time, and the route back to the last refuelling pad. Alternatives are a fixed time penalty or, in single player, an attempt that ends.
+- **Medal ghosts.** Whether each track ships with a recorded run for each medal to race against. The plan is your own best only, since a shipped ghost has to be flown again by a person whenever the physics is retuned.
 - **Hard landings.** Whether there is a middle band between landed and crashed (a bounce, or a landing that costs a second), and whether a perfect landing earns anything.
 - **Tumbling.** Whether a later version gives the lander real rigid-body contact so it can tip, bounce and roll. It is out of v1 by proposed decision 3.
 - **Room size.** 4 racers to start. The design does not care up to about 8.

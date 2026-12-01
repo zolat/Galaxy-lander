@@ -32,7 +32,7 @@ Files are kept in canonical form: `serialiseTrack(parseTrack(text).doc)` gives t
 | `bodies` | yes | 1 to 16 bodies. Exactly Planet Golf's body fields: `id`, `kind`, `name`, `R`, `g`, `x` and `y` or `parent`, `orbitR`, `period` and `phase`, `look`, `atmo`, `terrain` |
 | `start` | yes | `{ body, at }`: a planet's id and compass degrees. The start pad. It always refuels |
 | `route` | yes | 1 to 16 items in order (below). The last must be a pad: the finish |
-| `pads` | no | Up to 8 pit pads, `{ body, at, refuel }`, which are not on the route |
+| `pads` | no | Up to 8 pit pads, `{ body, at, refuel }`, which are not on the route. `refuel` is optional and defaults to true |
 | `wormholes` | no | Up to 4 pairs, as Planet Golf |
 | `medals` | yes | `{ bronze, silver, gold }` in seconds, in whole thousandths, with gold under silver under bronze. A time earns a medal when its ticks are at most `round(seconds * 120)` |
 
@@ -40,7 +40,7 @@ Files are kept in canonical form: `serialiseTrack(parseTrack(text).doc)` gives t
 
 | Item | Fields | Meaning |
 |---|---|---|
-| A pad | `{ "kind": "pad", "body", "at", "refuel" }` | Land here. `refuel` is optional and defaults to true |
+| A pad | `{ "kind": "pad", "body", "at", "refuel" }` | Land here. `refuel` is optional and defaults to true. A pad that refuels is a checkpoint: a wrecked lander returns to the last one it landed on |
 | A fixed ring | `{ "kind": "ring", "x", "y", "r" }` | Fly through this circle. `r` from 20 to 200 u |
 | A ring that rides a body | `{ "kind": "ring", "body", "at", "alt", "r" }` | The circle's centre is `alt` u above the body's nominal radius at compass `at`, and moves with the body |
 
@@ -65,7 +65,7 @@ As Planet Golf: keys in a fixed order per object, only keys present are written,
 
 Three severities, as Planet Golf: an error stops the track loading, a warning fails CI for a track of any series, an info is a note.
 
-Lifted unchanged: `schema`, `schema-too-new`, `placement`, `zone-empty`, the reference errors, `bodies-overlap`, `body-out-of-bounds`, `gate-in-body`, `gate-out-of-bounds`, `gates-overlap`, `terrain-too-deep`, `terrain-kink`, `strong-surface-gravity`, `rail-speed`, `zone-hidden`, `zone-narrow`, `steep-terrain`, `gate-exit-blocked`, and the series checks.
+Lifted: `schema`, `schema-too-new`, `placement`, `zone-empty`, the reference errors, `bodies-overlap`, `body-out-of-bounds`, `gate-in-body`, `gate-out-of-bounds`, `gates-overlap`, `terrain-too-deep`, `terrain-kink`, `strong-surface-gravity`, `rail-speed`, `zone-hidden`, `zone-narrow`, `steep-terrain`, `gate-exit-blocked`, and the series checks. Where one of them clears the ball's radius (a gate from a body, a body from the bounds) it clears the lander's reach instead.
 
 Changed or new:
 
@@ -79,12 +79,12 @@ Changed or new:
 | `ring-out-of-bounds` | error | A ring's disc reaches outside `bounds` |
 | `gravity-outward` | error | Net gravity at a pad points outward at a sampled instant (Planet Golf's rule, on every pad) |
 | `weak-thrust` | error | Full thrust is under `validate.minThrustToWeight` (first guess 1.25) times the net gravity at a pad at its worst sampled instant, so a lander could not leave it |
-| `speed-bound` | error | Planet Golf's rule, with the speed a full tank can add, held against the sub-moves, a gate, a ring and a star's kill radius |
+| `speed-bound` | error | Planet Golf's rule, with the speed a full tank can add, held against the sub-moves, a gate and a star's kill radius. A ring needs no such rule: its test is the tick's whole line of travel |
 | `medals-order` | error | Gold is not under silver, or silver not under bronze |
 | `rail-accel` | warning | A pad's body accelerates along its rail by more than `validate.padRailAccel`, so a landed lander would be thrown about on lift-off |
 | `pad-cuts-hazard` | warning | A pad paints over authored water or lava |
 | `autopilot-unfinished` | warning | The autopilot does not finish within the bronze time times 3 (a probe) |
-| `gold-unreachable` | warning | Gold is under the fastest time the autopilot's search found by more than `validate.goldMargin`, so nobody has shown it can be done (a probe). A recorded run that beats gold, kept beside the track, clears it |
+| `gold-unreachable` | warning | Gold is under the fastest time the autopilot's search found by more than `validate.goldMargin`, so nobody has shown it can be done (a probe). A recorded run that beats gold, kept as `tests/fixtures/runs/<track id>.gold.json` and replayed by `npm test`, clears it |
 | `thin-fuel` | info | The autopilot finished with under a tenth of a tank on some leg |
 
 Probes fly landers and run from a worker or a command line, never on the game's main thread.

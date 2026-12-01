@@ -14,8 +14,8 @@ Whatever the device, a controller produces one thing each tick: a turn from -8 t
 | Right arrow, D | Turn clockwise while held |
 | Up arrow, W, Space | Full throttle while held |
 | Shift with a throttle key | Half throttle, for a gentle descent |
-| R | Restart the attempt (single player). Respawn at the last pad (multiplayer) |
-| Backspace | Respawn at the last pad |
+| R | Restart the attempt (single player). Respawn at the checkpoint (multiplayer) |
+| Backspace | Respawn at the checkpoint, the last refuelling pad landed on |
 | M | Map mode |
 | Esc | The menu |
 
@@ -49,9 +49,9 @@ All text is DOM from `ui/strings.ts`. The canvas draws shapes only.
 
 ## A race from the player's side
 
-1. **Countdown.** Three beats, 0.6 s each in single player and 1 s each in a room. The world is already moving. The lander sits on its pad. Throttle held on GO fires at once.
+1. **Countdown.** Three beats, 0.6 s each in single player. In a room, one second of GET READY while the start reaches everyone, then three beats of 1 s (`net.countdownMs`, 4,000 in all). The world is already moving. The lander sits on its pad. Throttle held on GO fires at once.
 2. **Flight.** As above.
-3. **A wreck.** The pieces fly (drawn only), the reason shows as a toast (TOO FAST: 41 INTO THE GROUND, LIMIT 28), and after 1.5 s the lander is back on the last pad. The camera eases there.
+3. **A wreck.** The pieces fly (drawn only), the reason shows as a toast (TOO FAST: 41 INTO THE GROUND, LIMIT 28), and after 1.5 s the lander is back on its checkpoint pad. The camera eases there, and the route's pips show what has to be flown again.
 4. **A pad on the route.** A tick mark, the split time, the tank refills over half a second (drawn; the simulation fills it at once).
 5. **The finish.** The time, the medal, the gap to the best, and three buttons: RETRY (R), NEXT, and WATCH (the run replayed with the ghost). In a room: the results table as racers come in.
 
@@ -79,8 +79,8 @@ Planet Golf's pure camera model (`game/camera.ts`), lifted: build a box of what 
 
 - A ghost (a recorded run) and a rival (a live racer) are drawn the same way: the lander's outline in the racer's colour at 45% strength, a thinner flame, a short trail, and no readouts. A rival carries its call sign in small type when it is near.
 - They are drawn under the player's lander and never hide it. Within 30 u of the player's lander they fade further.
-- In single player the ghost is your best run by default. A setting swaps it for the medal you are chasing, or turns it off.
-- Rivals are drawn about 150 ms in the past (`06-multiplayer.md`). Nothing on screen says so, and nothing in the race depends on it.
+- In single player the ghost is your best run. A setting turns it off.
+- Rivals are drawn a little in the past, 150 ms or more by the connection (`06-multiplayer.md`). Nothing on screen says so, and nothing in the race depends on it. A rival that goes through a wormhole or respawns jumps, as the player's own lander does.
 
 ## Menus and screens
 

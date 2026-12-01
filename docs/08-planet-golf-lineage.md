@@ -33,15 +33,15 @@ Copy the file and its tests, rename golf words (level to track where it is the f
 | `schema.ts`, `serialise.ts` | Change | Body, terrain, atmosphere, wormhole and bounds as they are. Track fields in place of `par`, `tee`, `hole`, `flyHint` |
 | `terrain.ts` | Change | The build is kept. The paint and flat rules serve pads in place of the tee and the green, and the surface set changes |
 | `level.ts` | Change, as `track.ts` | Compile pads, rings and the track hash |
-| `bodies.ts` | Lift | Check negative ticks, which the countdown uses |
-| `collide.ts` | Change | Keep `queryTerrain` and its guarantees. The response (bounce, scrub, roll) goes: contact is judged by `landing.ts` |
-| `ball.ts` | Write new, as `lander.ts` | Place on a pad, lift off, respawn |
+| `bodies.ts` | Lift | It is already a formula of the tick and works at a negative one, which the countdown uses. The angle is reduced to one turn before `sin` and `cos` |
+| `collide.ts` | Change | Keep `queryTerrain` and its guarantees. It reads `tuning.ballR` today: it takes the disc's radius as an argument, and each terrain's search window is built from the largest disc. The response (bounce, scrub, roll) goes: contact is judged by `landing.ts` |
+| `ball.ts` | Write new, as `lander.ts` | Place on a pad, lift off. Respawn is in `route.ts`, with the checkpoint |
 | `boost.ts` | Drop | Thrust is along the heading |
 | `step.ts` | Write new | On Planet Golf's order: gravity and air, thrust, kick, drift with sub-moves, stars, gates, bounds |
 | (none) | Write new | `landing.ts`, `route.ts`, `run.ts` |
-| `world.ts` | Change | A world holds the track, the tuning, the tick and the body buffer. Landers are passed in |
+| `world.ts` | Change | A world holds the track, the tuning, the tick and the body buffer. Landers are passed in. `createWorld` and `seek` refuse a negative tick today and must allow one |
 | `predict.ts` | Change | The coast line from `predictFlight`. `predictShot` goes |
-| `orbit.ts`, `strand.ts` | Lift | The ball's radius becomes the hull's |
+| `orbit.ts`, `strand.ts` | Change | Both take a `Ball` and read its grace count. They take a lander, and the closed-orbit floor uses the lander's reach, not a disc's radius |
 | `validate.ts` | Change | World rules kept. Golf rules replaced by pad, ring, thrust and medal rules |
 | `flight.ts` | Change | The runner flies an input list and counts what happened |
 | `bot.ts` | Write new, as `autopilot.ts` | Planet Golf's seeded search is the model for the search, not for the plan |
@@ -69,7 +69,7 @@ Copy the file and its tests, rename golf words (level to track where it is the f
 
 | Planet Golf file | Fate |
 |---|---|
-| `stage.ts`, `renderer.ts`, `theme.ts`, `interpolate.ts`, `planetGeometry.ts`, `planetView.ts`, `levelDecor.ts`, `background.ts`, `starView.ts`, `blackHoleView.ts`, `atmosphereView.ts`, `gateView.ts`, `trailView.ts`, `predictionView.ts`, `overlayView.ts`, `dotLayout.ts`, `glowTexture.ts`, `viewMaths.ts` | Lift, with the surface colours changed |
+| `stage.ts`, `renderer.ts`, `theme.ts`, `interpolate.ts`, `viewParts.ts`, `planetGeometry.ts`, `planetView.ts`, `levelDecor.ts`, `background.ts`, `starView.ts`, `blackHoleView.ts`, `atmosphereView.ts`, `gateView.ts`, `trailView.ts`, `predictionView.ts`, `overlayView.ts`, `dotLayout.ts`, `glowTexture.ts`, `viewMaths.ts` | Lift, with the surface colours changed |
 | `flagView.ts` | Change, as `padView.ts` |
 | `ballView.ts`, `ballSize.ts` | Write new, as `landerView.ts`, `flameView.ts` |
 | `golferView.ts` | Drop |
@@ -83,6 +83,7 @@ Copy the file and its tests, rename golf words (level to track where it is the f
 | `ui/strings.ts` | Write new | The module's rule is kept: every word in one place |
 | `ui/components/TopBar.tsx`, `BottomRow.tsx`, `ClubToggle.tsx`, `ThrustLabels.tsx`, `RestartOffer.tsx`, `sheets/CardSheet.tsx`, `ScorecardSheet.tsx`, `HolesSheet.tsx`, `TitleSheet.tsx` | Change or replace | The race bar, descent panel, result card, track list, lobby and results |
 | `app/main.ts`, `loop.ts`, `frame.ts`, `host.ts`, `appFlow.ts`, `inputAdapter.ts`, `params.ts`, `viewport.ts`, `levels.ts`, `save.ts`, `persistence.ts`, `devStore.ts`, `testHook.ts` | Lift, then change | `levels.ts` becomes `tracks.ts`. New `netRunner.ts` |
+| `app/strandShot.ts` | Drop | It finds a golf shot that strands the ball, for an end-to-end test. The lander's test hook scripts inputs instead |
 | `platform/storage.ts` | Lift | New `socket.ts` |
 
 ## Tools, tests, scaffold

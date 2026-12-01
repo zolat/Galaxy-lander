@@ -44,7 +44,7 @@ Versions are pinned at M0 to Planet Golf's pins at the lift (`space-golf/package
 The enforcement is Planet Golf's, lifted: `eslint-plugin-boundaries` with the table held in three places (here, `eslint.config.js`, `tests/lint/boundaries.test.ts`), one `tsc` run per tsconfig so each kind of code is checked against only the globals it has, and the purity lint blocks. Changes:
 
 - `src/net/` gets the pure-game block and a `tsconfig.net.json` with ES2022 globals only, as `core/` and `game/` have. `WebSocket`, `fetch`, timers and `Date` are errors there.
-- `core/` bans the engine's `Math.sin`, `cos`, `tan`, `atan2`, `exp`, `log`, `pow`, `hypot` and `**` everywhere, `maths.ts` included (hard rule 2).
+- `core/` bans every function on Planet Golf's engine-maths list (`eslint.config.js`, `ENGINE_DEPENDENT_MATH`: the trigonometric, inverse and hyperbolic functions, `exp`, `expm1`, the logarithms, `pow`, `hypot`, `cbrt`) and `**` everywhere, `maths.ts` included (hard rule 2). Planet Golf excepts `maths.ts`. Galaxy Lander does not.
 - `server/` gets `tsconfig.server.json`. A server adapter may read the clock and set timers. The room logic it calls may not.
 
 ## Folder structure
@@ -107,7 +107,7 @@ Planet Golf's loop (`createFrameRunner`), with two changes: several racers, and 
 | `attract` | The title loads. An autopilot run plays behind the title | Never |
 | `countdown` | A track loads, a restart, a room's start. The world runs from a negative tick. Input is read but the lander is held | Tick 0 |
 | `racing` | Tick 0 | The route is finished, or the room ends the race |
-| `wrecked` | A crash, a hazard, the boundary, a respawn press. A sub-state of racing: the clock runs | The respawn delay, then back on the last pad |
+| `wrecked` | A crash, a hazard, the boundary, a respawn press. A sub-state of racing: the clock runs | The respawn delay, then back on the checkpoint pad |
 | `finished` | The finish pad is landed with the route complete | A restart, the next track, the room's lobby |
 
 `stranded` is a flag on `racing`, as in Planet Golf.
@@ -132,12 +132,12 @@ New here:
 
 Planet Golf's three targets (`dev`, `e2e`, `build`), three projects (phone portrait by touch, desktop by mouse and keyboard, phone landscape smoke) and the test hook that exists only in dev and `--mode e2e` builds. Added:
 
-- `determinism.spec.ts` in Chromium, WebKit and Firefox (CI installs the two extra browsers; the cloud container has Chromium only, so there it runs in one).
-- `room.spec.ts`: two and three pages join a room on `npm run server`, race with scripted inputs, and agree on the results.
+- `determinism.spec.ts` in Chromium, WebKit and Firefox. The three-engine run is a CI gate: CI installs the two extra browsers. The cloud container has Chromium only, so there the spec runs in one engine and a milestone is not closed on that alone.
+- `room.spec.ts`: two and three pages join a room on `npm run server`, race with scripted inputs, lose and regain a socket, and agree on the results.
 
 ## Persistence
 
-Planet Golf's one versioned save document behind a `SaveStore`, lifted. It holds settings (only the keys the player changed), progress (best time by series id and track id, with its config hash), ghosts (the run record of each best, with a size cap and oldest-first eviction), the hint memory, the Tuning overrides, and for multiplayer a random room seat token so a dropped player can take their seat back. Nothing personal: no name, no device id, no account.
+Planet Golf's one versioned save document behind a `SaveStore`, lifted. It holds settings (only the keys the player changed), progress (best time by series id and track id, with its config hash), ghosts (the run record of each best, with a size cap and oldest-first eviction), the hint memory, the Tuning overrides, and for multiplayer a random room seat token so a player whose socket dropped, or who reloaded, can take their seat back. A run in flight is not saved: a reload in the middle of a room race is out of that race. Nothing personal: no name, no device id, no account.
 
 ## Constraints and gotchas
 

@@ -18,8 +18,9 @@ As Planet Golf, unchanged:
 
 Planet Golf sends engine-dependent maths through one file so that cross-device replays would be a one-file change, and never made the change. Galaxy Lander makes it at the start, because ghosts and the server's replay check need a run recorded on one engine to give the same bits on another.
 
-- `src/core/maths.ts` implements `sin`, `cos`, `atan2`, `exp` and `pow` in plain arithmetic (`+ - * /`, `Math.sqrt`, `Math.floor`, `Math.abs`), which the language specifies exactly. The engine's `Math.sin` and the rest, `Math.hypot`, and `**` are lint errors everywhere in `core/`, `maths.ts` included.
-- Accuracy target: within 1e-12 of the true value over the ranges the core uses. Exactness to the last bit against the true value does not matter. Sameness on every engine does.
+- `src/core/maths.ts` implements `sin`, `cos`, `atan2`, `exp` and `pow` in plain arithmetic (`+ - * /`, `Math.sqrt`, `Math.floor`, `Math.abs`), which the language specifies exactly, and JavaScript never fuses a multiply and an add. Every function on Planet Golf's ban list (`sin`, `cos`, `tan`, the inverse and hyperbolic functions, `exp`, `expm1`, the logarithms, `pow`, `hypot`, `cbrt`) and `**` is a lint error everywhere in `core/`, `maths.ts` included.
+- Accuracy target: within 1e-12 of the true value over the ranges the core uses. Exactness to the last bit against the true value does not matter. Sameness on every engine does. The ranges are written down: a rail's angle grows with time, so `bodiesAt` reduces it to one turn with whole-number arithmetic on the tick before it reaches `sin` and `cos`.
+- Planet Golf aliases the engine's functions on purpose: its `maths.ts` notes that a float passed through a function written in the repo can be boxed when the call is not inlined, and the hot path may not allocate. So M0 writes the new `maths.ts` first and puts a benchmark and the allocation test on it (millions of `bodiesAt` and step calls, at most 2 garbage collections) before anything is lifted onto it. The step calls `sin` and `cos` of the heading once a tick and reuses the pair.
 - `tests/core/maths.test.ts` holds a table of inputs with the exact bit pattern of each result. `tests/e2e/determinism.spec.ts` runs the same table, and a set of recorded runs, in Chromium, WebKit and Firefox and compares state hashes with Node's.
 - Nothing in `core/` reads the clock or `Math.random`. The RNG (mulberry32) and the hashes are integer arithmetic.
 - No allocation in the step, contact, rails, world, prediction or events, enforced by lint and counted by a test, as in Planet Golf.
@@ -53,7 +54,7 @@ These behave exactly as in Planet Golf, and `docs/08-planet-golf-lineage.md` lis
 - **Stars.** A sun or black hole kills inside 0.92 of its radius.
 - **Wormholes.** Paired gates of radius 26 u with a cooldown. Velocity is unchanged, and the lander's heading and spin are unchanged too.
 - **Bounds.** Outside the track's circle is `lost`.
-- **Orbit analysis.** The two-body estimate against the dominant body: bound or not, closed or not. It drives the readout and the stranded rule, not the motion.
+- **Orbit analysis.** The two-body estimate against the dominant body: bound or not, closed or not, with the lander's reach in place of the ball's radius in the closed-orbit floor. It drives the readout and the stranded rule, not the motion.
 
 Two world changes:
 
@@ -66,10 +67,15 @@ Two world changes:
 
 Status: `flying`, `landed`, then the losses: `crashed`, `water`, `lava`, `sun`, `blackhole`, `lost`.
 
-Shape, in the lander's own frame with "up" along the heading (first guesses):
+Shape, in the lander's own frame with "up" along the heading (first guesses). Every part is a disc, because Planet Golf's contact query and its proof are for discs:
 
-- A hull disc of radius 6 u at the centre.
-- Two feet, points 8 u either side of the centre line and 8 u below the centre.
+- A hull disc of radius 6 u at the centre (`lander.hullRadius`).
+- Two foot discs of radius 3 u (`lander.footRadius`), centred 8 u either side of the centre line and 6 u below the centre, so the lander stands 9 u below its centre and 16 u across the feet's centres.
+
+Two numbers replace Planet Golf's one ball radius, and M1's contract lists every use of `ball.radius` and `ballR` in the lifted code with which one takes its place:
+
+- **The disc radii** go to the contact query and to each terrain's search window (built at compile from the largest disc).
+- **The reach**, the furthest any part is from the centre (13 u at the first guesses), goes to the broad phase that decides a planet is near, the closed-orbit floor, and the validator's clearances (a gate to a body, a body to the bounds).
 
 ### The input
 
@@ -78,22 +84,22 @@ One small whole number per tick, so a run is a short list:
 - `turn`: -8 to 8, eighths of the full turn rate. Negative is anticlockwise.
 - `throttle`: 0 to 8, eighths of full thrust.
 
-Digital controls send only -8, 0 and 8. A stick or a gamepad uses the range. `packInput` and `unpackInput` put the pair in one integer. Controllers in the game layer turn fingers and keys into this number. The core never sees a pointer.
+Keys send a turn of -8, 0 or 8 and a throttle of 0, 4 or 8. A stick or a gamepad uses the range. `packInput` and `unpackInput` put the pair in one integer. Controllers in the game layer turn fingers and keys into this number. The core never sees a pointer.
 
 ### The tick
 
-`advance(world, events)` is one tick: clear the events, add 1 to `world.tick`, put the bodies where their rails have them, then for each lander the caller passes, `step(lander, track, tuning, bodies, input, events)` and `watchRoute(progress, lander, track, bodies, tick)`. Landers do not read one another, so any number may be stepped against one body buffer in any order.
+`advance(world, events)` is one tick: clear the events, add 1 to `world.tick` (a world may start at a negative tick, which Planet Golf's `createWorld` and `seek` refuse and `bodiesAt` already allows), put the bodies where their rails have them, then for each lander the caller passes, `step(lander, track, tuning, bodies, input, events)` and `watchRoute(progress, lander, track, bodies, tick)`. Landers do not read one another, so any number may be stepped against one body buffer in any order.
 
 ### The step
 
 `step(lander, track, tuning, bodies, input, events)`, in order:
 
-0. **Not flying.** A wrecked lander does nothing. A landed lander rides its body (position and velocity from the body and the offset). If throttle is above 0 and there is fuel, it lifts off: status `flying`, with the body's velocity, and the step carries on. Otherwise return.
-1. **Turn.** The commanded rate is `turn / 8 * lander.turnRate` (first guess 200 degrees per second). The spin moves towards it by at most `lander.turnAccel * h` (first guess 2,400 degrees per second squared, so full rate in about 0.08 s), and the heading advances by `spin * h`. `// OPEN:` rate control or momentum.
+0. **Not flying.** A wrecked lander does nothing. A landed lander rides its body (position and velocity from the body and the offset) and does not turn. With throttle and fuel the engine burns fuel as in step 3, and the lander lifts off only when the push along its heading beats the net pull of gravity along the ground's normal: then its status is `flying`, with the body's velocity, and the step carries on from step 2. Otherwise it stays landed and returns. So a throttle too low to lift wastes fuel and nothing else: no lift-off event, no second landing.
+1. **Turn.** The commanded rate is `turn / 8 * lander.turnRate` (first guess 200 degrees per second). The spin moves towards it by at most `lander.turnAccel * h` (first guess 2,400 degrees per second squared, so full rate in about 0.08 s). The heading advances by `spin * h`, spread evenly over the step's sub-moves so the feet never sweep further in one move than the contact bound allows. `// OPEN:` rate control or momentum.
 2. **Gravity and atmosphere.** As Planet Golf's step 1, taken at the centre.
-3. **Thrust.** With throttle and fuel: acceleration `throttle / 8 * lander.thrust` (first guess 150 u/s^2) along the heading. Fuel burns `throttle` units, and a tank that cannot cover the tick burns what is left for a matching share of the push. A full tank is `lander.fuel` seconds of full thrust (first guess 5 s, so 750 u/s of speed change) times the track's `fuel`.
+3. **Thrust.** With throttle and fuel: acceleration `throttle / 8 * lander.thrust` (first guess 150 u/s^2) along the heading. Fuel burns `throttle` units, and a tank that cannot cover the tick burns what is left for a matching share of the push. A full tank is `round(lander.fuel * dev.fuel * track fuel * 8 / h)` units, a whole number: `lander.fuel` is seconds of full thrust (first guess 5 s, so 4,800 units and 750 u/s of speed change).
 4. **Kick.** `v += a * h`.
-5. **Drift with contact.** Planet Golf's sub-move rule, lifted: with nothing near, one move of `v * h`. Otherwise enough sub-moves that the lander travels at most 3 u relative to each near planet per move, and after each move every near planet is tested (Contact, below). Stop as soon as the lander is not flying.
+5. **Drift with contact.** Planet Golf's sub-move rule, lifted: with nothing near (by the reach), one move of `v * h`. Otherwise enough sub-moves that no disc of the lander travels further relative to a near planet per move than `contact.maxTravelFrac` of the smallest disc's radius, the turn's sweep included, and after each move every near planet is tested (Contact, below). Stop as soon as the lander is not flying.
 6. **Stars.** Inside a star's kill radius: `sun` or `blackhole`.
 7. **Gates.** As Planet Golf's step 7.
 8. **Bounds.** Outside the circle: `lost`.
@@ -105,30 +111,31 @@ There is no rest rule. A lander is down the tick its touchdown is judged good.
 
 ### The query
 
-Per near planet, in the body's frame:
-
-1. **Hull.** Planet Golf's `queryTerrain` on the hull disc, lifted with its guarantees: the liquid test, the radial failsafe that must never run, the closest point over a window of segments.
-2. **Feet.** For each foot, the ground's radius at the foot's polar angle (interpolated between vertices) against the foot's own radius. A foot is touching when it is within `contact.skin` of the ground or under it.
+Per near planet, in the body's frame, Planet Golf's `queryTerrain` is run for each disc in a fixed order: the hull, the left foot, the right foot. It is lifted with its guarantees (the liquid test, the radial failsafe that must never run, the closest point over a window of segments) and takes the disc's radius as an argument. Each query gives a surface, a normal and a penetration, or no contact.
 
 ### The judgement (`core/landing.ts`)
 
-On the first sub-move where anything touches, with everything measured relative to the planet:
+On a sub-move where a disc touches, in the order above, with everything measured relative to the planet:
 
 | Touching | Result |
 |---|---|
-| A liquid, by the hull or a foot | `water` or `lava` |
+| A liquid, by any disc | `water` or `lava` |
+| Rubber, by any disc | A bounce (below) |
 | The hull on solid ground | `crashed` |
-| A foot on solid ground | Judge the touchdown |
+| A foot on solid ground, moving away from it or along it | Nothing: this is a lift-off, or a foot skimming. The foot is pushed out by its penetration |
+| A foot on solid ground, closing on it | Judge the touchdown |
 
-A touchdown is good when all of these hold, with limits from the surface's row:
+**The ground line.** A touchdown is measured against the ground under both feet, not the segment one foot happens to meet. The ground line runs between the two points of ground closest to the two feet. Its normal, outward, is the ground normal for the judgement. On a pad this is the local vertical at the lander's centre, however small the moon, so an upright landing on a pad always reads a tilt of 0.
 
-- speed into the ground, along the ground normal: at most `vn`
-- speed along the ground: at most `vt`
-- tilt, the angle between the lander's up and the ground normal: at most `tilt`
+A touchdown is good when all of these hold, with limits from the row of the surface the closing foot met:
+
+- speed into the ground: the lander's centre velocity along the ground normal, at most `vn`
+- speed along the ground: the centre velocity along the ground line, at most `vt`
+- tilt: the angle between the lander's up and the ground normal, at most `tilt`
 - spin: at most `spin`
-- the ground's own slope against the local vertical: at most `landing.maxSlope` (first guess 20 degrees)
+- slope: the angle between the ground normal and the local vertical at the centre, at most `landing.maxSlope` (first guess 20 degrees)
 
-Good: status `landed`. The velocity becomes the body's, the heading becomes the ground normal, the spin 0, and the lander is placed with both feet on the ground and stored as an offset on the body so it rides a moving moon bit for bit. A `landed` event carries the body, the surface, the pad index or -1, the four measures and a grade (`perfect` when every measure is under half its limit).
+Good: status `landed`. The velocity becomes the body's, the heading becomes the ground normal, the spin 0, and the lander is placed with both feet resting on the ground line's two points and stored as an offset on the body, so it rides a moving moon bit for bit. A `landed` event carries the body, the surface, the pad index or -1, the measures and a grade (`perfect` when every measure is under half its limit). A landing is a pad landing when both of the ground line's points are on that pad's run.
 
 Not good: status `crashed`, with a `crash` event carrying the measures and which limit was broken first, so the screen can say why.
 
@@ -140,14 +147,18 @@ First-guess limits:
 | rock | 22 | 12 | 12 | 90 | |
 | dust | 36 | 20 | 14 | 90 | Forgives a hard arrival |
 | ice | 24 | 4 | 12 | 90 | Forgives no sideways speed |
-| rubber | | | | | Never a landing: the lander is thrown back, its speed into the ground reflected times 0.9, capped. A hull strike on rubber bounces too |
+| rubber | 22 | 12 | 12 | 90 | Only for an arrival too slow to bounce |
 | water, lava | | | | | A loss |
+
+**Rubber.** A disc closing on rubber is pushed out along the touched segment's normal by its penetration, and the lander's speed into the ground is turned round times `landing.rubberBounce` (first guess 0.9), capped as Planet Golf caps it. The hull bounces as the feet do. When the rebound would be under `landing.rubberMin` (first guess 10 u/s) there is no bounce: a foot is judged as a touchdown by rubber's row, and a hull is a crash. That is the stopping rule, as Planet Golf's `bounceMin` is for the ball.
 
 `// OPEN:` a middle band between landed and crashed. `// OPEN:` whether a landed lander on ice should slide.
 
 ### Why it cannot tunnel
 
-Planet Golf's proof covers a disc of 5 u moving at most 3 u per sub-move. The hull disc is 6 u, so the proof holds for the hull with room to spare. The feet reach 11.3 u from the centre, further than the hull, so a foot can meet the ground while the hull is still clear: the foot test is by radius at the foot's angle, which has no closest-point search to go wrong, and a foot moves at most 3 u per sub-move plus the turn's sweep (`turnRate * reach * h`, 0.33 u a tick at the first guesses). M1 writes the foot's bound out in its contract and `tests/core/tunnel.test.ts` throws landers at every planet of every track at every heading, as Planet Golf throws balls. The validator's `speed-bound` rule is recomputed with the speed a full tank can add.
+Planet Golf's proof is for a disc: a disc of radius `r` that moves less than `r` plus the skin between tests must overlap the ground before its centre crosses it. A point has no such proof (it can pass clean through a narrow peak between two tests), which is why the feet are discs and not points.
+
+The proof is carried over disc by disc. `resolveTuning` holds Planet Golf's invariants with the smallest disc's radius (the foot's 3 u) in place of the ball's 5 u: the travel per sub-move, the turn's sweep at the reach, a rubber rebound and the rail's closing speed together stay under the foot's radius plus the skin. That means more sub-moves than Planet Golf near a planet at speed (at the first guesses about 1.2 u a move, so three moves a tick at 300 u/s), which is cheap. M1's contract writes the bound out, and `tests/core/tunnel.test.ts` throws landers at every planet of every track at every heading and spin, as Planet Golf throws balls. The validator's `speed-bound` rule is recomputed with the speed a full tank can add.
 
 ## Route rules (`core/route.ts`)
 
@@ -155,11 +166,13 @@ The route is in the core, not the game layer, so the autopilot, a replay and the
 
 `watchRoute(progress, lander, track, bodies, tick)` runs after the step:
 
-- **Ring.** The lander's centre strictly inside the next ring's disc, with the ring where its body is at the end of the step: the route advances. The validator keeps a ring wide enough that a tick cannot step over it.
-- **Pad.** On the tick a lander lands with a pad index: if that pad is the route's next item, the route advances. If the pad refuels, the tank is filled. Any pad becomes the respawn point.
+- **Ring.** The lander's centre passed through the next ring's disc during the tick. The test is the tick's line of travel against the disc, in the ring's own frame (the start of the tick relative to where the ring's centre was then, the end relative to where it is now), so a fast pass near the rim cannot be stepped over at any speed.
+- **Pad.** On the tick a lander lands with a pad index: if that pad is the route's next item, the route advances. If the pad refuels, the tank is filled and the pad becomes the checkpoint: the respawn point, with the route progress as it is at that moment.
 - **Finish.** When the route's last item (always a pad) is done, `progress.finishTick` is the tick, once.
 
-`respawn(lander, progress, track, tuning, bodies)` puts the lander on its respawn pad, landed, with a full tank, riding the body to where it is now. The delay before it is the game's rule, counted in ticks and part of the run record, so a replay respawns on the same tick.
+`respawn(lander, progress, track, tuning, bodies)` puts the lander on the checkpoint pad, landed, with a full tank, riding the body to where it is now, and puts the route progress back to what it was at that checkpoint. So a ring passed since the last refuelling pad must be flown again, and a respawn is never a free trip home. A pad that does not refuel counts for the route but is not a checkpoint. The start pad always refuels, so there is always a checkpoint.
+
+The delay between a wreck and its respawn is `race.respawnTicks` in the hashed config. A run record lists its respawn ticks, and a replay refuses one that comes sooner after its wreck than the delay.
 
 ## Run records (`core/run.ts`)
 
@@ -177,7 +190,7 @@ The same step, no second integrator. `tests/core/predict.test.ts` holds every po
 
 ## Stranded (`core/strand.ts`)
 
-Lifted: with the tank empty, a closed orbit for 2.5 s or 30 s in the air latches `stranded`. The game offers the respawn button. A lander in a closed orbit with fuel left is not stranded.
+Planet Golf's strand watch, changed to read a lander: with the tank empty, a closed orbit for 2.5 s or 30 s in the air latches `stranded`. A lander landed with an empty tank anywhere but on a pad that refuels is stranded too. The game offers the respawn button. A lander in a closed orbit with fuel left is not stranded.
 
 ## The autopilot (`core/autopilot.ts`)
 
@@ -202,4 +215,4 @@ It needs to finish, not to be fast. This is the least certain part of M1: slings
 
 ## Open items
 
-Marked `// OPEN:` in code when built: the scale; rate control or momentum; every landing limit; a middle landing band; sliding on ice; the heading set to the ground normal on landing; the fuel a full tank holds; the preview horizon; the pad's width; what the autopilot cannot fly.
+Marked `// OPEN:` in code when built: the scale; rate control or momentum; the lander's shape and every landing limit; speeds measured at the centre and not at the foot; a middle landing band; sliding on ice; rubber's numbers; the heading set to the ground normal on landing; the fuel a full tank holds; the preview horizon; the pad's width; what the autopilot cannot fly.
