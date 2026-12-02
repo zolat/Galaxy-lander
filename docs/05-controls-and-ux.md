@@ -36,7 +36,7 @@ Either way: touch sizes are config per kind of input, a left-handed setting mirr
 A lander game is played off its readouts, so they are the centre of the HUD and are drawn at the lander as well as in the corner.
 
 - **The descent panel** (step 1): height above the ground under the lander, speed into it (SINK), speed along it (DRIFT), tilt against the ground below. Each but the height turns mint inside its limit for the surface below and coral outside it, with its limit and OK or OVER beside it, so the colour is never alone. It shows in flight when the lander is within `FEEL.hud.descentHeight` (first guess 250 u) of ground, and keeps its place on screen while hidden. Speeds under 10 show one decimal.
-- **Fuel** (step 1): an arc round the hull and a bar in the HUD. The flame's length is the throttle.
+- **Fuel** (step 1): a bar in the HUD, labelled FUEL, FUEL LOW or FUEL EMPTY. The flame's length is the throttle. `// OPEN:` the arc round the hull the plan had was dropped in step 1: round the hull disc it read as an eye. A gauge drawn on the lander can come back with the art.
 - **The status chip** (step 1): LANDED with the surface, or SUBORBITAL, IN ORBIT, ESCAPING with the name of the body the flight state is read against (the dominant body), or STRANDED (step 2). No chip while wrecked: the toast says what happened.
 - **The toast** (step 1): LANDED or PERFECT LANDING in mint for two and a half seconds, or a wreck's reason in coral until the respawn, with the measure and its limit: TOO FAST, SIDEWAYS, TILTED, SPINNING, TOO STEEP, HULL STRUCK THE GROUND, or the hazard (splashdown, lava, a star, a black hole).
 - **The key hint** (step 1): one line at the bottom from load until the first lift-off or wreck.
@@ -51,7 +51,7 @@ All text is DOM from `ui/strings.ts`. The canvas draws shapes only.
 
 ### The Tuning panel (step 1)
 
-Backquote opens and closes it; Escape closes it while focus is inside. One slider each for the dev multipliers gravity, thrust, turn rate, fuel, the landing limits and the coast line's length, one for the camera's zoom, and Reset. It never pauses the world. In step 1 the values live in memory only.
+Backquote opens and closes it; Escape closes it while focus is inside. Letting go of a slider dragged by a pointer gives focus back to the game, so the arrow keys fly the lander; a slider reached by Tab keeps focus and its arrows. One slider each for the dev multipliers gravity, thrust, turn rate, fuel, the landing limits and the coast line's length, one for the camera's zoom, and Reset. It never pauses the world. In step 1 the values live in memory only.
 
 ## A hop from the player's side
 
@@ -95,7 +95,7 @@ Every sheet works by keyboard and by touch, with Planet Golf's focus rules.
 
 ## Look
 
-Planet Golf's single dark theme and palette: deep plum space, warm chalk ink, coral for primary actions and danger, amber for fuel, mint for good states. Planets as cutaway cross-sections with a surface band in the terrain's colour. Pads are a bright flat band with end lights, and the checkpoint's lights are steady while the others pulse. The lander is drawn in code as a placeholder (a hull, two legs, a bell) until step 8. Its hull and feet are drawn as exactly the core's three discs, so what looks like touching is touching; a fuel arc runs round the hull, and the flame's flicker is a hash of the tick, so a screenshot repeats. A wreck's pieces are drawn only (`game/wreck.ts`) and fall under the system's gravity for 1.6 s. A star field in layers gives a sense of speed in the gaps between systems.
+Planet Golf's single dark theme and palette: deep plum space, warm chalk ink, coral for primary actions and danger, amber for fuel, mint for good states. Planets as cutaway cross-sections with a surface band in the terrain's colour. Pads are a bright flat band with end lights, and the checkpoint's lights are steady while the others pulse. The lander is drawn in code as a placeholder until step 8: a faceted chalk cabin with a small window off to one side, on a foil descent stage, an engine bell beneath it, and two splayed legs (a strut and a brace each) on dish-shaped foot pads (`render/landerShape.ts`, numbers in `RENDER.lander`). Every solid part lies inside one of the core's three collision discs and only the thin struts cross between them; the pads' undersides touch the bottom of the foot discs, so what looks like touching is touching. The flame is amber with a pale core and a faint glow, as long as the throttle (24 u at full), and its flicker is a hash of the tick, so a screenshot repeats. A wreck's pieces are drawn only (`game/wreck.ts`) and fall under the system's gravity for 1.6 s. A star field in layers gives a sense of speed in the gaps between systems.
 
 ## Accessibility and comfort
 

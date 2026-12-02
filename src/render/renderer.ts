@@ -260,16 +260,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       if (state === 'wrecked') {
         landerView.hide();
       } else {
-        const full = tuning.fuelUnits;
-        landerView.update(
-          f.x - ox,
-          f.y - oy,
-          f.heading,
-          zoom,
-          full > 0 ? g.lander.fuel / full : 0,
-          g.hud.throttle,
-          f.tick,
-        );
+        landerView.update(f.x - ox, f.y - oy, f.heading, zoom, g.hud.throttle, f.tick);
       }
       worldToScreen(f.x, f.y, f.camX, f.camY, zoom, g.viewport, lander);
       app.render();

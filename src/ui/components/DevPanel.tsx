@@ -14,7 +14,8 @@ import { t } from '../strings';
  * own, only whether it is open.
  *
  * Backquote opens and closes it from anywhere but a text field, and Escape closes it while focus
- * is inside. Closing it leaves focus on the body, so the next key reaches the game.
+ * is inside. Closing it, or letting go of a slider dragged by a pointer, leaves focus on the body,
+ * so the next key reaches the game.
  */
 
 /** A mouse press would leave focus on the button, and a focused button takes the next Space. */
@@ -59,6 +60,10 @@ function Knob({
         step={def.step}
         value={value}
         data-knob={def.id}
+        // A slider let go of by a pointer gives focus back to the game, so the arrow keys fly the
+        // lander and do not move the slider. One reached by Tab keeps focus for its arrows.
+        onPointerUp={(e) => e.currentTarget.blur()}
+        onPointerCancel={(e) => e.currentTarget.blur()}
         onInput={(e) => {
           const v = Number(e.currentTarget.value);
           if (!Number.isFinite(v)) return;

@@ -279,9 +279,12 @@ export function frozenCopy(value: unknown): unknown {
 
 export const CONFIG: Config = frozenCopy<Config>({
   sim: { h: 1 / 120, maxSubMoves: 32, maxBodies: 16 },
-  // OPEN: the lander's shape and engine are docs/03's first guesses: a hull of 6 u and feet of
-  // 3 u, 150 u/s^2 of thrust, a turn of 200 degrees a second reached in about 0.08 s, and 5 s of
-  // full thrust in a tank (750 u/s of speed change).
+  // OPEN: the lander's shape and engine are docs/03's first guesses. A hull of 5 u and two feet
+  // of 3 u centred 8 u either side of the centre line and 9 u below the centre, so the lander
+  // stands 12 u below its centre with 7 u of clear space under the hull, 22 u across the feet
+  // and 17 u tall, and its reach is hypot(8, 9) + 3 = 15.04 u. 150 u/s^2 of thrust, a turn of 200
+  // degrees a second reached in about 0.08 s, and 5 s of full thrust in a tank (750 u/s of speed
+  // change).
   lander: {
     hullRadius: 5,
     footRadius: 3,

@@ -3,7 +3,12 @@ import { DEFAULT_TUNING } from '../../src/core/config';
 import { RENDER } from '../../src/core/feel';
 import { createLander, landerParts } from '../../src/core/lander';
 import { DEG } from '../../src/core/maths';
-import { drawnParts, flameLength, landerRotation } from '../../src/render/landerShape';
+import {
+  drawnParts,
+  flameLength,
+  landerDrawing,
+  landerRotation,
+} from '../../src/render/landerShape';
 
 /*
  * What looks like touching is touching: the drawn hull and feet are the core's three discs, at
@@ -37,10 +42,72 @@ describe('the drawn lander', () => {
     expect(out[2]).toBeCloseTo(-DEFAULT_TUNING.footX, 9);
     expect(out[4]).toBeCloseTo(DEFAULT_TUNING.footX, 9);
   });
+});
 
-  it('keeps the bell above the feet, so a bell drawn touching flat ground is never shown', () => {
-    expect(RENDER.bellBottomU).toBeLessThan(DEFAULT_TUNING.footY + DEFAULT_TUNING.footR);
-    expect(RENDER.bellBottomHalfU).toBeLessThan(DEFAULT_TUNING.footX - DEFAULT_TUNING.footR);
+/** Each x, y pair of a flat list. */
+function pairs(points: readonly number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < points.length; i += 2) out.push([points[i], points[i + 1]]);
+  return out;
+}
+
+describe('the drawing against the collision discs', () => {
+  const t = DEFAULT_TUNING;
+  const d = landerDrawing(t);
+  const EPS = 1e-9;
+  const inHull = ([x, y]: [number, number]): boolean => Math.hypot(x, y) <= t.hullR + EPS;
+  const inFoot = (side: number, [x, y]: [number, number]): boolean =>
+    Math.hypot(x - side * t.footX, y - t.footY) <= t.footR + EPS;
+
+  it.each([
+    ['stage', d.stage],
+    ['cabin', d.cabin],
+    ['window', d.window],
+    ['bell', d.bell],
+  ] as const)('draws the %s inside the hull disc', (_name, polygon) => {
+    for (const p of pairs(polygon)) expect(inHull(p), `${p}`).toBe(true);
+  });
+
+  it('draws each foot pad inside its disc, its underside touching the disc bottom', () => {
+    const [left, right] = d.pads;
+    for (const p of pairs(left)) expect(inFoot(-1, p), `${p}`).toBe(true);
+    for (const p of pairs(right)) expect(inFoot(1, p), `${p}`).toBe(true);
+    const bottom = t.footY + t.footR;
+    for (const pad of d.pads) {
+      expect(Math.max(...pairs(pad).map(([, y]) => y))).toBeCloseTo(bottom, 9);
+    }
+    // A pad, not a sliver: wider than the foot's radius.
+    const xs = pairs(right).map(([x]) => x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(t.footR);
+  });
+
+  it('crosses the space between the discs with thin struts only, hull to feet', () => {
+    expect(d.struts.length).toBe(4);
+    for (const s of d.struts) {
+      expect(s.width).toBeLessThanOrEqual(t.footR / 2);
+      expect(inHull([s.x0, s.y0]), 'a strut starts on the hull').toBe(true);
+      const side = Math.sign(s.x1);
+      // A main strut ends on its pad; a brace ends on its main strut, which is no solid part.
+      const onFoot = inFoot(side, [s.x1, s.y1]);
+      const onStrut = d.struts.some((m) => {
+        if (m === s || Math.sign(m.x1) !== side) return false;
+        const cross = (m.x1 - m.x0) * (s.y1 - m.y0) - (m.y1 - m.y0) * (s.x1 - m.x0);
+        return Math.abs(cross) < 1e-6;
+      });
+      expect(onFoot || onStrut).toBe(true);
+    }
+  });
+
+  it('shows the bell below the stage, clear of the ground, with the flame at its mouth', () => {
+    const stageBottom = Math.max(...pairs(d.stage).map(([, y]) => y));
+    expect(d.mouthY).toBeGreaterThan(stageBottom);
+    expect(d.mouthY).toBe(Math.max(...pairs(d.bell).map(([, y]) => y)));
+    expect(d.mouthY).toBeLessThan(t.footY + t.footR);
+  });
+
+  it('keeps the window off the middle, so the cabin is no eye', () => {
+    const xs = pairs(d.window).map(([x]) => x);
+    expect(Math.max(...xs)).toBeLessThan(0);
   });
 });
 

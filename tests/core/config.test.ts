@@ -110,10 +110,10 @@ describe('core config', () => {
 
     it("holds docs/03's first guesses for the lander and the landing rule", () => {
       expect(CONFIG.lander).toEqual({
-        hullRadius: 6,
+        hullRadius: 5,
         footRadius: 3,
         footX: 8,
-        footY: 6,
+        footY: 9,
         thrust: 150,
         turnRate: 200,
         turnAccel: 2400,
@@ -340,19 +340,23 @@ describe('core config', () => {
 
     it('gives the lander two disc radii, the smallest and largest of them, and its reach', () => {
       const tuning = resolveTuning();
-      expect([tuning.hullR, tuning.footR, tuning.footX, tuning.footY]).toEqual([6, 3, 8, 6]);
+      expect([tuning.hullR, tuning.footR, tuning.footX, tuning.footY]).toEqual([5, 3, 8, 9]);
       expect(tuning.minDiscR).toBe(3);
-      expect(tuning.maxDiscR).toBe(6);
-      // A foot's centre is 10 u from the lander's centre, and its edge 3 u beyond.
-      expect(tuning.reach).toBe(13);
+      expect(tuning.maxDiscR).toBe(5);
+      // A foot's centre is hypot(8, 9) u (12.04 u) from the lander's centre, and its edge 3 u
+      // beyond. The lander stands 12 u below its centre, 7 u below the hull.
+      expect(tuning.reach).toBe(Math.hypot(8, 9) + 3);
+      expect(tuning.reach).toBeCloseTo(15.0416, 4);
+      expect(tuning.footY + tuning.footR - tuning.hullR).toBe(7);
       // 0.4 of the foot's radius: docs/03's 1.2 u of travel per sub-move.
       expect(tuning.maxTravel).toBeCloseTo(1.2, 15);
     });
 
     it('takes the reach from the hull when the hull reaches further than the feet', () => {
-      const tuning = resolveTuning(deriveConfig(CONFIG, { lander: { hullRadius: 15 } }));
-      expect(tuning.reach).toBe(15);
-      expect(tuning.maxDiscR).toBe(15);
+      // The feet reach 15.04 u, so a hull of 16 u reaches further.
+      const tuning = resolveTuning(deriveConfig(CONFIG, { lander: { hullRadius: 16 } }));
+      expect(tuning.reach).toBe(16);
+      expect(tuning.maxDiscR).toBe(16);
     });
 
     it('rounds a time to the nearest whole step', () => {
@@ -397,8 +401,11 @@ describe('core config', () => {
       [{ sim: { h: 1 / 240 } }, { h: 1 / 240, fuelUnits: 9600, warpSteps: 84, previewSteps: 1440 }],
       [{ sim: { maxSubMoves: 48 } }, { maxSubMoves: 48 }],
       [{ lander: { hullRadius: 7 } }, { hullR: 7, maxDiscR: 7 }],
-      [{ lander: { footRadius: 2.5 } }, { footR: 2.5, minDiscR: 2.5, reach: 12.5, maxTravel: 1 }],
-      [{ lander: { footX: 0 } }, { footX: 0, reach: 9 }],
+      [
+        { lander: { footRadius: 2.5 } },
+        { footR: 2.5, minDiscR: 2.5, reach: Math.hypot(8, 9) + 2.5, maxTravel: 1 },
+      ],
+      [{ lander: { footX: 0 } }, { footX: 0, reach: 12 }],
       [{ lander: { footY: 0 } }, { footY: 0, reach: 11 }],
       [{ lander: { thrust: 120 } }, { thrust: 120 }],
       [{ lander: { turnRate: 90 } }, { turnRate: 90 * DEG }],
@@ -623,10 +630,11 @@ describe('core config', () => {
         [3, { limits: { atmoDragMax: 29.9 } }, { limits: { atmoDragMax: 30.1 } }],
         // 20 * h reaches 0.25 at 1/80.
         [3, { sim: { h: 1 / 81 } }, { sim: { h: 1 / 79 } }],
-        // The sweep, turnRate * DEG * 13 u / 120, reaches half of 38.4 u at 10,154.6 degrees/s.
-        [9, { lander: { turnRate: 10_150 } }, { lander: { turnRate: 10_160 } }],
-        // The default sweep is 0.378 u: (1 - 1 / margin) * 38.4 reaches it at a margin of 1.00994.
-        [9, { validate: { speedMargin: 1.01 } }, { validate: { speedMargin: 1.009 } }],
+        // The sweep, turnRate * DEG * reach / 120 with a reach of 15.04 u, reaches half of 38.4 u
+        // at 8,776.3 degrees/s.
+        [9, { lander: { turnRate: 8770 } }, { lander: { turnRate: 8780 } }],
+        // The default sweep is 0.4375 u: (1 - 1 / margin) * 38.4 reaches it at a margin of 1.01153.
+        [9, { validate: { speedMargin: 1.012 } }, { validate: { speedMargin: 1.011 } }],
       ];
 
       it.each(EDGES)(
@@ -638,6 +646,15 @@ describe('core config', () => {
           );
         },
       );
+
+      it("puts invariant 9's edges where the sweep fills what the speed bound leaves", () => {
+        // The edges above, worked out from the tuning, so a change of shape shows here first.
+        const t = resolveTuning();
+        const split = CONFIG.sim.maxSubMoves * t.maxTravel;
+        const share = split * (1 - 1 / CONFIG.validate.speedMargin);
+        expect(share / (t.reach * DEG * t.h)).toBeCloseTo(8776.3, 1);
+        expect(1 / (1 - (t.turnRate * t.reach * t.h) / split)).toBeCloseTo(1.01153, 5);
+      });
 
       it('holds the bound against the smallest disc, whichever disc that is', () => {
         // With feet larger than the hull, the hull is the smallest disc and the bound is its.

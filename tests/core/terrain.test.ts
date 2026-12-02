@@ -1398,19 +1398,23 @@ describe('core terrain', () => {
   describe('window', () => {
     it('is asin(reach / minR) in whole segments, rounded up', () => {
       const cases: [Terrain, number][] = [
-        // The reach is the hull's 6 u plus the skin.
-        [build(36, { base: Surface.rubber }), 3], // 2.67 segments
+        // The reach is the largest disc's (the hull's 5 u) plus the skin.
+        [build(36, { base: Surface.rubber }), 3], // 2.24 segments
         [build(115, { seed: 11, amp: 4 }), 2],
         [build(400, { seed: 2, amp: 18 }), 2],
-        [build(20, { features: [feature(0, 90, -60)] }), 11], // floored at 10 u: 10.32 segments
-        // Floored at 10.25 u: 10.02 segments. The angle matters here and not just its sine, which
-        // is all a small-angle shortcut would use: reach / minR is 9.32 segments.
-        [build(20.5, { features: [feature(0, 90, -60)] }), 11],
+        [build(20, { features: [feature(0, 90, -60)] }), 9], // floored at 10 u: 8.44 segments
+        // Floored at 10.25 u: 8.22 segments. The angle matters here and not just its sine, which
+        // is all a small-angle shortcut would use: reach / minR is 7.83 segments.
+        [build(20.5, { features: [feature(0, 90, -60)] }), 9],
       ];
+      expect(REACH).toBe(5.25);
       for (const [t, expected] of cases) {
         expect(t.window).toBe(Math.ceil(Math.asin(REACH / t.minR) / (TAU / t.n)));
         expect(t.window).toBe(expected);
       }
+      // The case where the angle and its sine round to different counts.
+      const shallow = cases[4][0];
+      expect(Math.ceil(REACH / shallow.minR / (TAU / shallow.n))).toBe(8);
     });
 
     it('looks all the way round a body no bigger than the reach of the hull', () => {

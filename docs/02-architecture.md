@@ -73,23 +73,24 @@ src/
   core/      maths.ts  angles.ts  rng.ts  types.ts  config.ts  feel.ts  events.ts
              schema.ts  serialise.ts  terrain.ts  system.ts  bodies.ts  collide.ts
              lander.ts  landing.ts  step.ts  journey.ts  world.ts  predict.ts
-             orbit.ts  strand.ts  validate.ts  flight.ts  fuzz.ts
+             orbit.ts  readout.ts  strand.ts  validate.ts  flight.ts  fuzz.ts
              run.ts (2)  sector.ts (3)  generate.ts (3)  names.ts (3)  autopilot.ts (5)
-  game/      types.ts  session.ts  clock.ts  events.ts  trail.ts  game.ts
-             hud.ts  hudModel.ts  anchors.ts  predictions.ts  camera.ts  tunables.ts
-             touchdown.ts  wreck.ts  streaming.ts (3)  scanner.ts (3)
+  game/      types.ts  session.ts  clock.ts  trail.ts  game.ts  hudModel.ts
+             camera.ts  tunables.ts  wreck.ts  touchdown.ts (2)  anchors.ts (2)
+             streaming.ts (3)  scanner.ts (3)
              flow.ts (4)  finds.ts (4)  mapModel.ts (4)
              input/  controller.ts  keys.ts  buttons.ts (2)  stick.ts (2)  gestures.ts (2)
   render/    stage.ts  renderer.ts  theme.ts  interpolate.ts  planetGeometry.ts
-             planetView.ts  background.ts  starView.ts  blackHoleView.ts
-             atmosphereView.ts  gateView.ts  padView.ts  landerView.ts  flameView.ts
-             wreckView.ts  trailView.ts  predictionView.ts  overlayView.ts
-             glowTexture.ts  viewMaths.ts  viewParts.ts  mapView.ts (4)
-  ui/        hud.tsx  hudSignals.ts  strings.ts  format.ts  styles.ts
+             planetView.ts  background.ts  starView.ts (2)  blackHoleView.ts (2)
+             atmosphereView.ts (2)  gateView.ts (2)  padView.ts  landerShape.ts
+             landerView.ts  flameView.ts  wreckView.ts  trailView.ts  predictionView.ts
+             dotLayout.ts  glowTexture.ts  viewMaths.ts  viewParts.ts
+             overlayView.ts (2)  mapView.ts (4)
+  ui/        hud.tsx  hudSignals.ts  actions.ts  strings.ts  format.ts  styles.ts
              components/  sheets/ (4)
   platform/  storage.ts (4)  socket.ts (6)
-  app/       main.ts  loop.ts  frame.ts  host.ts  inputAdapter.ts  params.ts
-             viewport.ts  systems.ts  devStore.ts  testHook.ts
+  app/       main.ts  loop.ts  frame.ts  host.ts  inputAdapter.ts  systems.ts
+             devStore.ts  testHook.ts
              save.ts (4)  persistence.ts (4)
   net/       (6)
   systems/   home.json  and set pieces (5)

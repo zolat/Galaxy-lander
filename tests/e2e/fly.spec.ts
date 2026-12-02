@@ -26,9 +26,10 @@ interface HopResult {
  * speed round the planet that brings it over the pad, then come straight down slowly. Each step
  * it wants a velocity, turns that into an acceleration with gravity and the turn of the orbit
  * allowed for, points the lander along it (leaning less the nearer the ground) and sets the
- * throttle to its size. Serialised into the page, so it uses nothing from outside itself.
+ * throttle to its size. It stops early, mid-descent, once the feet are under `stopBelow` u (0
+ * flies to the end). Serialised into the page, so it uses nothing from outside itself.
  */
-function flyToPad(target: number): HopResult {
+function flyToPad([target, stopBelow]: [number, number]): HopResult {
   const hook = (window as HookWindow).__GL_TEST__;
   if (hook === undefined) throw new Error('no test hook');
   const TAU = 2 * Math.PI;
@@ -58,6 +59,7 @@ function flyToPad(target: number): HopResult {
     s = hook.state();
     if (s.state === 'wrecked') break;
     if (s.state === 'landed' && s.counts.liftoffs > 0) break;
+    if (descending && s.descent.height < stopBelow) break;
     const b = s.bodies[pad0.body];
     const p = s.pads[target];
     const dx = s.lander.x - b.x;
@@ -129,16 +131,21 @@ test('a scripted hop lifts off the home pad and lands on the second pad @hook', 
   const climbing = await hook(page, () => {
     const h = (window as HookWindow).__GL_TEST__!;
     h.run(50, 0, 8);
-    return h.step(10, 2, 6);
+    return h.step(10, 0, 8);
   });
   expect(climbing.state).toBe('flying');
   expect(climbing.counts.liftoffs).toBe(1);
-  await expect(page.locator('#hud')).toHaveAttribute('data-throttle', '6');
+  await expect(page.locator('#hud')).toHaveAttribute('data-throttle', '8');
   await expect(page.locator('.hud-status')).toHaveText(/^(SUBORBITAL|IN ORBIT|ESCAPING)/);
   await expect(page.locator('.hud-descent')).not.toHaveClass(/is-off/);
   await shot(page, info, 'lift-off');
 
-  const hop = await page.evaluate(flyToPad, 1);
+  // Down to the close view over the second pad, for its picture, then on to the landing.
+  const low = await page.evaluate(flyToPad, [1, 25] as [number, number]);
+  expect(low.state.state).toBe('flying');
+  await expect(page.locator('.hud-descent')).not.toHaveClass(/is-off/);
+  await shot(page, info, 'descent');
+  const hop = await page.evaluate(flyToPad, [1, 0] as [number, number]);
   const end = hop.state;
   expect(end.state, JSON.stringify({ ...hop, state: undefined })).toBe('landed');
   expect(end.lander.pad).toBe(1);
@@ -147,7 +154,7 @@ test('a scripted hop lifts off the home pad and lands on the second pad @hook', 
   expect(end.counts.landings).toBe(1);
   expect(['landed', 'perfect']).toContain(end.toast);
   // It was a hop, not a skim along the ground.
-  expect(hop.peak).toBeGreaterThan(30);
+  expect(Math.max(low.peak, hop.peak)).toBeGreaterThan(30);
   // The engine off, as a player would leave it on the pad.
   await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(1, 0, 0));
   await expect(page.locator('.hud-toast')).toHaveText(/^(LANDED|PERFECT LANDING)$/);

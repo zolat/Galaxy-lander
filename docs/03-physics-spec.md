@@ -37,7 +37,7 @@ Dev multipliers for the Tuning panel, all 1 by default: `gravity`, `thrust`, `tu
 
 ## Scale
 
-Planet Golf's numbers suit a ball hit at 300 u/s. On Pip (R 115, g 240) a fall from 100 u takes about 0.9 s and a low orbit 4.4 s. A lander 14 u tall needs a calmer world to be landed by hand.
+Planet Golf's numbers suit a ball hit at 300 u/s. On Pip (R 115, g 240) a fall from 100 u takes about 0.9 s and a low orbit 4.4 s. A lander 17 u tall needs a calmer world to be landed by hand.
 
 The plan, to be settled by play in steps 1 and 2:
 
@@ -84,13 +84,13 @@ Status: `flying`, `landed`, then the losses: `crashed`, `water`, `lava`, `sun`, 
 
 Shape, in the lander's own frame with "up" along the heading (first guesses). Every part is a disc, because Planet Golf's contact query and its proof are for discs:
 
-- A hull disc of radius 6 u at the centre (`lander.hullRadius`).
-- Two foot discs of radius 3 u (`lander.footRadius`), centred 8 u either side of the centre line and 6 u below the centre, so the lander stands 9 u below its centre and 16 u across the feet's centres.
+- A hull disc of radius 5 u at the centre (`lander.hullRadius`).
+- Two foot discs of radius 3 u (`lander.footRadius`), centred 8 u either side of the centre line and 9 u below the centre, so the lander stands 12 u below its centre with 7 u of clear space under the hull, 16 u across the feet's centres (22 u across their outer edges) and 17 u from the bottom of the feet to the top of the hull. The first guess had a hull of 6 u and feet 6 u below the centre, which drew as a ball with two pebbles; the taller stance reads as a lander.
 
 Two numbers replace Planet Golf's one ball radius, and the step's contract lists every use of `ball.radius` and `ballR` in the lifted code with which one takes its place:
 
 - **The disc radii** go to the contact query and to each terrain's search window (built at compile from the largest disc).
-- **The reach**, the furthest any part is from the centre (13 u at the first guesses), goes to the broad phase that decides a planet is near, the closed-orbit floor, and the validator's clearances (a gate to a body, a body to the bounds).
+- **The reach**, the furthest any part is from the centre (`hypot(8, 9) + 3`, 15.04 u: a foot's outer edge), goes to the broad phase that decides a planet is near, the closed-orbit floor, and the validator's clearances (a gate to a body, a body to the bounds).
 
 ### The input
 
@@ -139,7 +139,7 @@ On a sub-move where a disc touches (within `contact.skin` of the ground, as the 
 | A foot on solid ground, or the hull on rubber, moving away from it or along it | Nothing: this is a lift-off, or a foot skimming. The lander is pushed out by the disc's penetration |
 | A foot on solid ground, closing on it | Judge the touchdown |
 
-**The ground line.** A touchdown is measured against the ground under both feet, not the segment one foot happens to meet. The ground line runs between the two points of ground closest to the two feet: each is the nearest point of the outline to that foot over the terrain's search window, whether or not that foot touches (a foot over a liquid takes the liquid's level straight under it). Its normal, outward, is the ground normal for the judgement; if the two points coincide (a sharp crest) the touched normal stands in. When both points lie on one pad's flat, the ground is that pad's level arc, and its normal is taken as the local vertical at the lander's centre, which the chord between the two points approximates to a fraction of a degree. So an upright landing on a pad reads a tilt of exactly 0 (to rounding) however small the moon.
+**The ground line.** A touchdown is measured against the ground under both feet, not the segment one foot happens to meet. The ground line runs between the two points of ground closest to the two feet: each is the nearest point of the outline to that foot over the terrain's search window, whether or not that foot touches (a foot over a liquid takes the liquid's level straight under it). Its normal, outward, is the ground normal for the judgement; if the two points coincide (a sharp crest) the touched normal stands in. When both points lie on one pad's flat, the ground is that pad's level arc, and its normal is taken as the local vertical at the lander's centre, which the chord between the two points approximates to a fraction of a degree. So an upright landing on a pad reads a tilt of exactly 0 (to rounding) however small the moon. Off a pad the ground line follows the feet: a leaning lander's feet sit `footY * sin(tilt)` to one side of its centre, so on round ground its judged tilt is larger than its lean from the centre's vertical by about that over the radius (a 10 degree lean reads 10.7 on a Pip-sized round planet and 11.9 on a moon of R 30).
 
 A touchdown is good when all of these hold, with limits from the row of the surface the closing foot met:
 
@@ -176,7 +176,7 @@ Planet Golf's proof is for a disc: a disc of radius `r` that moves less than `r`
 
 The proof is carried over disc by disc, and the bound is written out in full at the top of `core/landing.ts`. `resolveTuning` holds Planet Golf's invariants with the smallest disc's radius (the foot's 3 u) in place of the ball's 5 u: the travel per sub-move (`contact.maxTravelFrac` 0.4 of it, 1.2 u, with the turn's sweep at the reach counted inside it by the step's choice of sub-moves), a bounce (rubber's, or 1 for a foot that skims solid ground and keeps its speed along it; a push out moves every disc by the penetration of the one pushed) and the rail's closing speed together stay under the foot's radius plus the skin: `1.2 * max(1, rubberBounce) + railTravelMax < 3 + skin` (invariant 2), and in the sharpest allowed corner `0.4 * max(1, rubberBounce) / cos(maxConcaveKinkDeg) < 1` (invariant 1). Each terrain's search window is built for the largest disc (the hull). That means more sub-moves than Planet Golf near a planet at speed (about three moves a tick at 300 u/s), which is cheap.
 
-The sub-moves are capped at `sim.maxSubMoves`, so the bound holds while `(speed + turnRate * reach) * h <= maxSubMoves * maxTravel` (38.4 u a tick). The validator's `speed-bound` rule, recomputed with the speed a full tank can add, holds a lander at its system's speed bound to `1 / speedMargin` of that, and `resolveTuning` holds the turn's sweep to the rest: invariant 9, `turnRate * dev.turn * reach * h <= (1 - 1 / speedMargin) * maxSubMoves * maxTravel` (0.38 u at the first guesses). Dev multipliers on thrust and fuel are outside the validator's bound, so the Tuning panel can break it, as it can in Planet Golf.
+The sub-moves are capped at `sim.maxSubMoves`, so the bound holds while `(speed + turnRate * reach) * h <= maxSubMoves * maxTravel` (38.4 u a tick). The validator's `speed-bound` rule, recomputed with the speed a full tank can add, holds a lander at its system's speed bound to `1 / speedMargin` of that, and `resolveTuning` holds the turn's sweep to the rest: invariant 9, `turnRate * dev.turn * reach * h <= (1 - 1 / speedMargin) * maxSubMoves * maxTravel` (0.44 u at the first guesses). Dev multipliers on thrust and fuel are outside the validator's bound, so the Tuning panel can break it, as it can in Planet Golf.
 
 `tests/core/tunnel.test.ts` throws landers at every planet of the home and fixture systems from every side, at every heading, spinning either way at the full rate or not, from a crawl to the speed bound, and holds every disc's centre out of the ground after every tick and the failsafe count at 0. Forcing one sub-move a tick makes it fail.
 
@@ -218,7 +218,7 @@ Planet Golf's strand watch, changed to read a lander: with the tank empty, a clo
 
 ## The readout (`core/readout.ts`, `core/orbit.ts`)
 
-`readDescent(world, lander, out)` is the HUD's descent panel, against the planet whose ground is nearest the centre measured straight down: the height of the lowest foot above the ground straight under it (a liquid read at its level), the speed into the ground (positive closing) and along it (clockwise positive) against that body, the tilt of the lander's up from the local vertical, the surface under the centre and its limits. It uses the local vertical, not the ground line: it is a guide while flying, and on a pad the two agree. `flightState(world, lander)` is Planet Golf's two-body estimate against the dominant body: `landed` for anything not flying, else escaping when not bound, in orbit when the orbit is closed (its lowest point clears the highest ground by the lander's reach and `orbit.clearance`, and any air), suborbital otherwise. `orbitInfo` gives the numbers behind it.
+`readDescent(world, lander, out)` is the HUD's descent panel, against the planet whose ground is nearest the centre measured straight down: the height of the lowest foot above the ground straight under it (a liquid read at its level), the speed into the ground (positive closing) and along it (clockwise positive) against that body, the tilt of the lander's up from the local vertical, the surface under the centre and its limits. It uses the local vertical, not the ground line: it is a guide while flying, and on a pad the two agree. Off a pad it reads a leaning lander's tilt a little under what the judgement will measure (above). `// OPEN:` whether it should measure against the ground under the feet. `flightState(world, lander)` is Planet Golf's two-body estimate against the dominant body: `landed` for anything not flying, else escaping when not bound, in orbit when the orbit is closed (its lowest point clears the highest ground by the lander's reach and `orbit.clearance`, and any air), suborbital otherwise. `orbitInfo` gives the numbers behind it.
 
 ## The autopilot (`core/autopilot.ts`)
 

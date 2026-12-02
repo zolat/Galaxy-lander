@@ -45,12 +45,15 @@
  *      (speed + turnRate * reach) * h <= maxSubMoves * maxTravel  (38.4 u a tick).
  *    The validator's `speed-bound` rule holds a lander at its system's speed bound to
  *    `1 / speedMargin` of that (`speedMargin` is 2), and `resolveTuning` holds the turn's sweep
- *    to the rest (invariant 9: `turnRate * reach * h <= (1 - 1 / speedMargin)` of it; 0.38 u at
- *    the first guesses, 1.5 u at `dev.turn` 4). Dev multipliers on thrust and fuel are outside
- *    the validator's bound, so a Tuning panel set to them can break this, as it can in Planet
- *    Golf.
- * 5. Windows. Each terrain's search window is built at compile for the largest disc (the hull), so
- *    it serves the feet too.
+ *    to the rest (invariant 9: `turnRate * reach * h <= (1 - 1 / speedMargin)` of it; 0.44 u at
+ *    the first guesses, with a reach of 15.04 u, and 1.75 u at `dev.turn` 4). Dev multipliers on
+ *    thrust and fuel are outside the validator's bound, so a Tuning panel set to them can break
+ *    this, as it can in Planet Golf.
+ * 5. Windows. Each terrain's search window is built at compile for the largest disc (the hull,
+ *    5 u, so 5.25 u with the skin), so it serves the feet too. The ground line's search for the
+ *    foot that is not touching uses the same window: for a foot further than that from the
+ *    ground, the nearest point within the window stands in, which on a smooth outline is the
+ *    same point.
  *
  * The tunnel test throws landers at every planet of the home and fixture systems at many
  * headings, spins and speeds and holds `recoveries`, the count of times the query's radial

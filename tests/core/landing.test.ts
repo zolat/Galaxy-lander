@@ -86,20 +86,36 @@ function limitOf(tuning: Tuning, surface: SurfaceId, limit: Limit): number {
  * well inside: speed into the ground 0.4 of its limit, nothing along it, no tilt, no spin. A spin
  * is held by the turn input, with the turn rate set by the dev multiplier so that a full turn is
  * that spin, and the lander starts turned back by the angle it will turn before it touches.
+ *
+ * A tilt is measured against the ground line, not the local vertical at the centre. On round
+ * open ground a leaning lander's feet sit `footY * sin(tilt)` to one side of its centre, so the
+ * ground line's normal is turned from the centre's vertical by about that over the radius (half a
+ * degree here at the limit). So a tilted arrival is aimed by its ground line: a first arrival
+ * finds the normal, and the heading is set `value` from it, three times over, since the normal
+ * moves a little with the feet.
  */
 function arrival(surface: keyof typeof AT, limit: Limit, share: number): Touch {
   const id = Surface[surface];
   const value = share * limitOf(DEFAULT_TUNING, id, limit);
   const vn = limit === 'vn' ? value : 0.4 * DEFAULT_TUNING.landVn[id];
   const gap = 0.3;
+  const angle = compass(AT[surface]);
   const drop: Drop = {
-    angle: compass(AT[surface]),
+    angle,
     vn,
     vt: limit === 'vt' ? value : 0,
     tilt: limit === 'tilt' ? value : limit === 'spin' ? (-value * gap) / vn : 0,
     spin: limit === 'spin' ? value : 0,
     gap,
   };
+  if (limit === 'tilt') {
+    let aimed = drop;
+    for (let pass = 0; pass < 3; pass++) {
+      const { nx, ny } = touch(SURFACES, aimed).event;
+      aimed = { ...drop, tilt: Math.atan2(ny, nx) + value - angle };
+    }
+    return touch(SURFACES, aimed);
+  }
   if (limit !== 'spin') return touch(SURFACES, drop);
   const tuning = resolveTuning(CONFIG, { ...DEFAULT_DEV, turn: value / DEFAULT_TUNING.turnRate });
   return touch(SURFACES, drop, tuning, packInput(8, 0));
@@ -229,6 +245,19 @@ describe('the landing limits', () => {
     const arrived = touch(SURFACES, { angle: compass(AT.pad) + 0.04, vn: 5, gap: 0.3 });
     expect(arrived.event.kind).toBe(EventKind.landed);
     expect(arrived.event.slope).toBe(0);
+  });
+
+  it('measures a lean on a pad against the local vertical, and off one against the feet', () => {
+    // On a pad the ground's normal is the local vertical at the centre, exactly.
+    const pad = touch(SURFACES, { angle: compass(AT.pad), vn: 5, tilt: rad(10), gap: 0.3 });
+    expect(pad.event.tilt).toBeCloseTo(rad(10), 9);
+    // Off a pad it is the ground line's: the feet sit footY * sin(tilt) to the side of the
+    // centre, so on this round planet the lean reads more by about that over the feet's radius.
+    const rock = touch(SURFACES, { angle: compass(AT.rock), vn: 5, tilt: rad(10), gap: 0.3 });
+    const feet = 200 + DEFAULT_TUNING.footR;
+    const shift = Math.atan2(DEFAULT_TUNING.footY * Math.sin(rad(10)), feet);
+    expect(rock.event.tilt - rad(10)).toBeGreaterThan(0.8 * shift);
+    expect(rock.event.tilt - rad(10)).toBeLessThan(1.2 * shift);
   });
 
   it('judges each limit by the row of the surface the closing foot met', () => {

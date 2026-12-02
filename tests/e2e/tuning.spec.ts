@@ -76,3 +76,33 @@ test('the gravity multiplier carries the flight on under the new gravity @hook',
   const light = await airTime(0.5);
   expect(light).toBeGreaterThan(normal * 1.5);
 });
+
+test('after a slider is dragged, the arrow keys fly the lander @hook', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openGame(page);
+  await page.keyboard.press('Backquote');
+  const panel = page.getByRole('dialog', { name: 'Tuning' });
+  await expect(panel).toBeVisible();
+  // Drag the zoom slider by a pointer, a little to the right, and let go.
+  const slider = panel.locator('[data-knob="zoom"]');
+  const box = await slider.boundingBox();
+  if (box === null) throw new Error('the zoom slider is not laid out');
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => slider.evaluate((el) => el === document.activeElement)).toBe(false);
+  const zoomed = await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(0));
+  expect(zoomed.camera.manual).not.toBe(1);
+
+  // The up arrow now fires the engine: the lander lifts off on a full burn.
+  await page.keyboard.down('ArrowUp');
+  const up = await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(40));
+  await page.keyboard.up('ArrowUp');
+  expect(up.lander.fuel).toBe(up.tuning.fuelUnits - 40 * 8);
+  expect(up.state).toBe('flying');
+  // And the slider kept its value: the arrow did not move it.
+  expect(up.camera.manual).toBe(zoomed.camera.manual);
+  await page.evaluate(() => (window as HookWindow).__GL_TEST__!.release());
+});

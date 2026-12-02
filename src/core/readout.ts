@@ -6,7 +6,12 @@
  *
  * The local vertical stands in for the ground line here: the readout is a guide while flying, and
  * the judgement (landing.ts) measures against the ground line at touchdown. On a pad the two
- * agree exactly.
+ * agree exactly. Off a pad they differ for a leaning lander: its feet sit `footY * sin(tilt)` to
+ * one side of its centre, so on round ground the judged tilt is larger than this one by about
+ * that over the radius (0.7 degrees on Pip at a 10 degree lean, 1.9 on a moon of R 30).
+ *
+ * OPEN: whether the tilt readout should be measured against the ground under the feet, as the
+ * judgement is, rather than the local vertical.
  *
  * The game calls it every frame, so it allocates nothing and writes into the caller's record.
  */

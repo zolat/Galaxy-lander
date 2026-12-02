@@ -80,23 +80,47 @@ export interface RenderNumbers {
   // The lander and its flame, drawn in code (docs/05, Look). Placeholders until step 8.
   /** px, the lander's outline. A pixel line, so it keeps its width at every zoom. */
   readonly landerOutlinePx: number;
-  /** u, the width of a leg's strut. */
-  readonly landerLegU: number;
-  /** u, the engine bell: how far below the centre it starts and ends, and its half-widths. */
-  readonly bellTopU: number;
-  readonly bellBottomU: number;
-  readonly bellTopHalfU: number;
-  readonly bellBottomHalfU: number;
+  /**
+   * The lander's drawing, in its own frame (up is -y): render/landerShape.ts builds it from these
+   * and the tuning's discs, and tests/render/landerShape.test.ts holds every solid part inside
+   * the collision discs. Sizes are shares of the hull's radius unless named otherwise.
+   */
+  readonly lander: {
+    /** The cabin (the ascent stage): its half-width, its top, and the half-width of its roof. */
+    readonly cabinHalf: number;
+    readonly cabinTop: number;
+    readonly roofHalf: number;
+    /** Where the cabin's sides turn in to the roof. */
+    readonly cabinShoulder: number;
+    /** The descent stage below it: half-width, and its top and bottom (+y is down). */
+    readonly stageHalf: number;
+    readonly stageTop: number;
+    readonly stageBottom: number;
+    /** The window, off to the left of the cabin: its left, right, top and bottom. */
+    readonly windowLeft: number;
+    readonly windowRight: number;
+    readonly windowTop: number;
+    readonly windowBottom: number;
+    /** The engine bell under the stage: its throat's half-width, its mouth's, and the mouth's y. */
+    readonly bellThroat: number;
+    readonly bellMouthHalf: number;
+    readonly bellMouth: number;
+    /** Where a main strut leaves the stage (x share and y share), and a brace leaves the bell. */
+    readonly strutRootX: number;
+    readonly strutRootY: number;
+    readonly braceRootX: number;
+    readonly braceRootY: number;
+    /** The foot pad: the share of the foot's radius above its centre's bottom where the dish's flat top is. */
+    readonly padDepth: number;
+    /** u, the main strut's and the brace's widths. */
+    readonly strutU: number;
+    readonly braceU: number;
+  };
   /** u, the flame's length at full throttle from the bell's mouth, and its half-width there. */
   readonly flameU: number;
   readonly flameHalfU: number;
   /** The share of the flame's length that flickers, by a hash of the tick. */
   readonly flameFlicker: number;
-  /** u, the fuel arc: its gap outside the hull, and its width. */
-  readonly fuelArcGapU: number;
-  readonly fuelArcU: number;
-  /** The fuel arc's track alpha (the empty part). */
-  readonly fuelTrackAlpha: number;
   /** px, the smallest the lander is drawn across, so it never vanishes when zoomed far out. */
   readonly landerMinPx: number;
 
@@ -160,20 +184,36 @@ export const RENDER: RenderNumbers = frozenCopy<RenderNumbers>({
   padGlowU: 7,
   padGlowAlpha: 0.6,
   fitPadPx: 24,
-  // OPEN: the lander's look, a placeholder until step 8: a chalk hull, two legs, a bell.
-  landerOutlinePx: 1.5,
-  landerLegU: 1.4,
-  bellTopU: 4,
-  bellBottomU: 8.4,
-  bellTopHalfU: 1.6,
-  bellBottomHalfU: 3.2,
-  flameU: 16,
-  flameHalfU: 2.6,
-  flameFlicker: 0.2,
-  fuelArcGapU: 1.4,
-  fuelArcU: 0.8,
-  fuelTrackAlpha: 0.15,
-  landerMinPx: 10,
+  // OPEN: the lander's look, a placeholder until step 8: a faceted cabin on a foil descent
+  // stage, a bell beneath, two splayed legs on dish pads.
+  landerOutlinePx: 1.25,
+  lander: {
+    cabinHalf: 0.64,
+    cabinTop: -0.8,
+    roofHalf: 0.36,
+    cabinShoulder: -0.5,
+    stageHalf: 0.86,
+    stageTop: -0.02,
+    stageBottom: 0.5,
+    windowLeft: -0.5,
+    windowRight: -0.12,
+    windowTop: -0.62,
+    windowBottom: -0.34,
+    bellThroat: 0.2,
+    bellMouthHalf: 0.36,
+    bellMouth: 0.92,
+    strutRootX: 0.74,
+    strutRootY: 0.36,
+    braceRootX: 0.3,
+    braceRootY: 0.78,
+    padDepth: 0.38,
+    strutU: 1.1,
+    braceU: 0.7,
+  },
+  flameU: 24,
+  flameHalfU: 2.2,
+  flameFlicker: 0.22,
+  landerMinPx: 16,
   dotSpacingPx: 11,
   dotRadiusPx: 1.7,
   coastAlpha: 0.75,

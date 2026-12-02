@@ -336,10 +336,11 @@ const CASES: readonly Case[] = [
   {
     code: 'strong-surface-gravity',
     severity: 'error',
-    what: 'the round planet’s gravity rises to 1,400',
+    // The ceiling for R 120 is 1,452 u/s^2 (the edge test below derives it).
+    what: 'the round planet’s gravity rises to 1,500',
     base: ROUND,
     change: (doc) => {
-      planetOf(doc, 'ground').g = 1400;
+      planetOf(doc, 'ground').g = 1500;
     },
     paths: [['bodies', 0, 'g']],
     timed: false,
@@ -801,14 +802,17 @@ describe('gravity at the pads', () => {
   });
 
   it('holds full thrust to minThrustToWeight times the strongest pull at a pad', () => {
-    // On a round planet the pull at a lander standing on a pad is g (R / (R + 9))^2, and full
-    // thrust must be at least 1.25 times it.
+    // On a round planet a lander standing on a pad has its centre footY + footR (12 u) above the
+    // ground, so the pull there is g (R / (R + 12))^2, and full thrust must be at least 1.25
+    // times it.
     const weak = (g: number): Issue[] =>
       withCode(issuesOf(onePlanetDoc({ R: 120, g })), 'weak-thrust');
-    const ceiling = (CONFIG.lander.thrust / v.minThrustToWeight) * (129 / 120) ** 2;
-    expect(ceiling).toBeCloseTo(138.675, 3);
-    expect(weak(138.6)).toEqual([]);
-    const over = weak(138.7);
+    const stand = T.footY + T.footR;
+    expect(stand).toBe(12);
+    const ceiling = (CONFIG.lander.thrust / v.minThrustToWeight) * ((120 + stand) / 120) ** 2;
+    expect(ceiling).toBeCloseTo(145.2, 9);
+    expect(weak(ceiling - 0.01)).toEqual([]);
+    const over = weak(ceiling + 0.01);
     expect(over.map((item) => item.path)).toEqual([
       ['pads', 0],
       ['pads', 1],
@@ -850,16 +854,18 @@ describe('gravity at the pads', () => {
 describe('the edges of the rules', () => {
   it('holds a body, its highest ground and a lander on it inside the radius', () => {
     // The round planet is 500 u from the system's centre, so a lander on it reaches
-    // 500 + 120 + 13 u.
+    // 500 + 120 u and its reach: a foot's centre is hypot(8, 9) u from the lander's centre, and
+    // its edge 3 u beyond, 15.04 u in all.
     const within = (radius: number): Issue[] => {
       const doc = copy(ROUND);
       fix(bodyOf(doc, 'ground'), 300, -400);
       doc.radius = radius;
       return withCode(issuesOf(parsed(doc)), 'radius-exceeded');
     };
-    expect(T.reach).toBe(13);
-    expect(within(633.01)).toEqual([]);
-    expect(within(632.99).map((item) => item.path)).toEqual([['bodies', 0]]);
+    expect(T.reach).toBe(Math.hypot(T.footX, T.footY) + T.footR);
+    expect(T.reach).toBeCloseTo(15.0416, 4);
+    expect(within(620 + T.reach + 0.01)).toEqual([]);
+    expect(within(620 + T.reach - 0.01).map((item) => item.path)).toEqual([['bodies', 0]]);
   });
 
   it('keeps a gate a gate radius, the lander’s reach and the contact skin clear of the ground', () => {
@@ -995,15 +1001,16 @@ describe('the edges of the rules', () => {
   });
 
   it('refuses a planet whose pull at its lowest standing place is a gravityStepMax a step', () => {
-    // On a round planet the lowest place a lander's centre stands is R + 9 from the centre, so
-    // the pull there is g * (R / (R + 9))^2, and one step of it must stay under gravityStepMax.
-    // For R 120 that puts the ceiling at 10 * 120 * (129 / 120)^2 = 1,386.75.
+    // On a round planet the lowest place a lander's centre stands is R + footY + footR (R + 12)
+    // from the centre, so the pull there is g * (R / (R + 12))^2, and one step of it must stay
+    // under gravityStepMax. For R 120 that puts the ceiling at 10 * 120 * (132 / 120)^2 = 1,452.
     const strong = (doc: SystemDoc, config = CONFIG): Issue[] =>
       withCode(validateSystem(doc, config).issues, 'strong-surface-gravity');
-    const ceiling = (v.gravityStepMax / h) * (129 / 120) ** 2;
-    expect(ceiling).toBeCloseTo(1386.75, 3);
-    expect(strong(onePlanetDoc({ R: 120, g: 1386 }))).toEqual([]);
-    const over = strong(onePlanetDoc({ R: 120, g: 1387 }));
+    const stand = T.footY + T.footR;
+    const ceiling = (v.gravityStepMax / h) * ((120 + stand) / 120) ** 2;
+    expect(ceiling).toBeCloseTo(1452, 9);
+    expect(strong(onePlanetDoc({ R: 120, g: ceiling - 0.01 }))).toEqual([]);
+    const over = strong(onePlanetDoc({ R: 120, g: ceiling + 0.01 }));
     expect(over.map((item) => [item.severity, item.path])).toEqual([['error', ['bodies', 0, 'g']]]);
     expect(over[0].message).toContain('1200.0 u/s^2');
 
@@ -1012,10 +1019,14 @@ describe('the edges of the rules', () => {
     expect(strong(onePlanetDoc({ R: 120, g: 1300 }))).toEqual([]);
     expect(strong(onePlanetDoc({ R: 120, g: 1300, features: crater }))).toHaveLength(1);
 
-    // The ceiling is the config's.
+    // The ceiling is the config's: 12 u/s a step puts it at 1,742.4. A pull over the default
+    // ceiling passes under the wider one.
     const wider = deriveConfig(CONFIG, { validate: { gravityStepMax: 12 } });
+    const wideCeiling = (12 / h) * ((120 + stand) / 120) ** 2;
+    expect(wideCeiling).toBeCloseTo(1742.4, 9);
+    expect(strong(onePlanetDoc({ R: 120, g: 1500 }))).toHaveLength(1);
     expect(strong(onePlanetDoc({ R: 120, g: 1500 }), wider)).toEqual([]);
-    expect(strong(onePlanetDoc({ R: 120, g: 1700 }), wider)).toHaveLength(1);
+    expect(strong(onePlanetDoc({ R: 120, g: wideCeiling + 0.01 }), wider)).toHaveLength(1);
 
     // Stars have no ground.
     expect(strong(starDoc({ kind: 'blackhole', R: 36, g: 4600 }))).toEqual([]);
@@ -1048,8 +1059,10 @@ describe('the edges of the rules', () => {
 
 describe('paths in a document whose bodies are not in compile order', () => {
   it('name each body by its place as written', () => {
-    // The moon is written before the planet it orbits, so it compiles second.
-    const doc = onePlanetDoc({ R: 60, g: 30, radius: 100 });
+    // The moon is written before the planet it orbits, so it compiles second. The planet is small
+    // enough that the gate on the moon's path, 100 u out, keeps a gate radius, the lander's reach
+    // and the skin clear of it (56 + 26 + 15.04 + 0.25 u), so only the moon's swing fires.
+    const doc = onePlanetDoc({ R: 56, g: 30, radius: 100 });
     doc.bodies.unshift({
       ...{ id: 'moon', kind: 'planet', name: 'Moon', R: 30, g: 5, parent: 'ground' },
       ...{ orbitR: 100, period: 3 },
