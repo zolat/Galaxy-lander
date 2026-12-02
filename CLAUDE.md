@@ -69,23 +69,22 @@ A command that does not exist yet is not a stub: it is added by its step.
 
 ## Agent models and effort
 
-When work is fanned out to sub-agents, pick the model and the effort per agent. Most work goes to `opus`. The top tier is kept for coordination and for the few places where a subtle mistake costs the most and tests are least likely to catch it. This table is Planet Golf's (the owner, 1 December 2026), carried over.
+Every sub-agent runs on `opus` by default (the owner, 2 December 2026). Name the model on every launch: an agent launched with no model inherits the session's own, which is not the default here. The main session coordinates on whatever model it was started with.
+
+What varies by the kind of work is the effort:
 
 | Kind of work | Model | Effort |
 |---|---|---|
-| Coordination: the main session that plans, launches and checks the work | Top tier | Session setting |
-| The step function, contact and the landing rule (`src/core/step.ts`, `collide.ts`, `landing.ts`): build | `opus` | xhigh |
-| The same: verify | Top tier | high |
-| The generator and the active set (`src/core/generate.ts`, `sector.ts`, `world.ts`): verify | Top tier | high |
+| The step function, contact and the landing rule (`src/core/step.ts`, `collide.ts`, `landing.ts`): build and verify | `opus` | xhigh |
+| The generator and the active set (`src/core/generate.ts`, `sector.ts`, `world.ts`): verify | `opus` | xhigh |
 | Other core logic: build and verify | `opus` | high |
 | Game, render, UI, net, server, native, tooling: build and verify | `opus` | high |
-| Playtest pass before a build is handed to the owner: flies it in a browser and reads the screenshots | Top tier | high |
-| Design proposals | `opus` | high |
-| Judging proposals, and the final synthesis | Top tier | high |
+| Playtest pass before a build is handed to the owner: flies it in a browser and reads the screenshots | `opus` | high |
+| Design proposals, judging them, critics | `opus` | high |
 | Closing a step | `opus` | high |
 | Docs passes (make the docs match the code) | `sonnet` | medium |
 
-- "Top tier" is the most capable model available, normally the session's own: leave the model unset so the agent inherits it.
-- A verifier is never weaker than the builder it checks.
-- Escalate on failure, not up front: when an `opus` agent's work fails its independent check, redo that piece on the top tier at high.
-- Do not use `max` effort, and do not move any work other than docs passes down to `sonnet`, without the owner's say-so.
+- A verifier never runs at lower effort than the builder it checks, and never built what it checks.
+- Escalate on failure, not up front: when an agent's work fails its independent check, redo that piece at xhigh. If it fails again, tell the owner before using a different model.
+- The main session reads the riskiest part of each step itself before the step is closed. That is the one place the session's own model checks the work.
+- Do not use `max` effort, do not launch a sub-agent on the session's own model, and do not move any work other than docs passes down to `sonnet`, without the owner's say-so.
