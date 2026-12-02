@@ -283,10 +283,10 @@ export const CONFIG: Config = frozenCopy<Config>({
   // 3 u, 150 u/s^2 of thrust, a turn of 200 degrees a second reached in about 0.08 s, and 5 s of
   // full thrust in a tank (750 u/s of speed change).
   lander: {
-    hullRadius: 6,
+    hullRadius: 5,
     footRadius: 3,
     footX: 8,
-    footY: 6,
+    footY: 9,
     thrust: 150,
     turnRate: 200,
     turnAccel: 2400,
