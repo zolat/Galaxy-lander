@@ -1,0 +1,13 @@
+{
+  // src/game again, as it is pure and tested headless (docs/02): no DOM, no Node types, no Vite
+  // types. src/core comes in through its imports.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    // No JSX here, as in tsconfig.core.json: Preact's types carry a reference to the DOM lib.
+    "jsx": null,
+    "jsxImportSource": null
+  },
+  "include": ["src/game"]
+}

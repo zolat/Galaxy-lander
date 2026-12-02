@@ -1,0 +1,83 @@
+name: CI
+
+on: [push, pull_request]
+
+# Least privilege: every job only reads the repository.
+permissions:
+  contents: read
+
+# A newer run on the same branch or pull request cancels the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, format, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      # The script runs tools/check-bundle.ts on the files written to dist, which fails if they
+      # hold the e2e test hook, an asset named by a root-relative path in a page, a stylesheet or
+      # CSS held in the JS (it would not load from a Capacitor web view) or React.
+      - run: npm run build
+
+  # Playwright on two of the three targets of playwright.config.ts: e2e is a production-mode
+  # bundle built with --mode e2e, which keeps the test hook; build is the files that ship, built by
+  # "npm run build" (which runs tools/check-bundle.ts), where the @hook tests are left out. The dev
+  # target runs the same specs as e2e on the slowest server of the three, so it is a local gate.
+  # One job a target, with no sharding: step 1 has one spec. tests/tools/ci-workflow.test.ts holds
+  # this matrix.
+  #
+  # One worker a job: the runner has two slow cores and software GL.
+  e2e:
+    name: End-to-end tests, ${{ matrix.target }} target
+    runs-on: ubuntu-latest
+    # A guard against a hung job, not a budget.
+    timeout-minutes: 30
+    strategy:
+      # A failure in one job does not cancel the other, so a run shows both states.
+      fail-fast: false
+      matrix:
+        include:
+          - { target: e2e }
+          - { target: build }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Headless tests run in Chromium's headless shell, so the full browser is not downloaded.
+      - run: npx playwright install --with-deps --only-shell chromium
+      # 'list' prints each test with its time (CI's default, 'dot', prints none); 'github' puts
+      # each failure on the run's summary.
+      - name: Playwright against the ${{ matrix.target }} target
+        run: npm run e2e -- --workers=1 --reporter=github,list
+        env:
+          E2E_TARGET: ${{ matrix.target }}
+      # The screenshots of every run, for visual review, and Playwright's error context when a
+      # test fails. playwright.config.ts writes them under test-results/<target>.
+      - name: Upload test-results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results-${{ matrix.target }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 7

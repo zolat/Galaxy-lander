@@ -1,0 +1,11 @@
+{
+  // Tests run in Node, so they get the Node types. They keep everything tsconfig.json has as well,
+  // because they import browser-layer modules and because Playwright callbacks run in the page.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["tests"]
+}

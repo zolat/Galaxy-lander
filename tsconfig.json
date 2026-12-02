@@ -1,0 +1,29 @@
+{
+  // The browser layers under src. This is also the config editors and Vite read for src.
+  // DOM and Vite client types, no Node types. "npm run typecheck" runs every tsconfig*.json.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    // Preact's automatic JSX runtime, for the .tsx files under src/ui.
+    // tsconfig.tests.json inherits both, tsconfig.core.json, tsconfig.game.json and
+    // tsconfig.node.json reset them, and vite.config.ts sets the same for the transform.
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

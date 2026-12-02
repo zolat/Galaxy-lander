@@ -1,0 +1,2 @@
+Vendored from https://github.com/pixijs/pixijs-skills (skills/pixijs) at commit 9378438. MIT licence, see LICENSE.
+Refresh by copying skills/pixijs from a newer checkout of that repository.

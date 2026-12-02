@@ -1,0 +1,15 @@
+{
+  // Code that runs in Node: tools and the config files at the repo root. Node types, no DOM.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true,
+    // No JSX here. A jsxImportSource makes tsc import preact/jsx-runtime into every file, and
+    // Preact's types carry a reference to the DOM lib, which would undo the globals above.
+    "jsx": null,
+    "jsxImportSource": null
+  },
+  "include": ["tools", "*"]
+}
