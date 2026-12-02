@@ -78,8 +78,13 @@ describe('the coast line', () => {
     const coast = createCoast(world.tuning);
     predictCoast(world, lander, coast);
     const flown = twin(world, lander);
-    const events = fly(flown.world, flown.lander, INPUT_NONE, 720, (l) => l.status !== Status.flying)
-      .events;
+    const events = fly(
+      flown.world,
+      flown.lander,
+      INPUT_NONE,
+      720,
+      (l) => l.status !== Status.flying,
+    ).events;
     const touch = events.find((e) => e.kind === EventKind.landed || e.kind === EventKind.wrecked);
     if (touch === undefined) throw new Error('the hop never came down');
     expect(coast.vn).toBe(touch.vn);

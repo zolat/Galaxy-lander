@@ -19,7 +19,16 @@ const TWO: System = compileSystem(
     id: 'two-planets',
     name: 'Two Planets',
     bodies: [
-      { id: 'a', kind: 'planet', name: 'A', R: 100, g: 0, x: 0, y: 0, terrain: { seed: 1, amp: 0 } },
+      {
+        id: 'a',
+        kind: 'planet',
+        name: 'A',
+        R: 100,
+        g: 0,
+        x: 0,
+        y: 0,
+        terrain: { seed: 1, amp: 0 },
+      },
       {
         id: 'b',
         kind: 'planet',

@@ -110,7 +110,8 @@ function hop(system: System, from: number, to: number): Hop {
   for (let t = 0; t < 40 * 120; t++) {
     const fuel = lander.fuel;
     // Once down, it stays down.
-    const input = t > 10 && lander.status === Status.landed ? INPUT_NONE : pilot(world, lander, to, tuning);
+    const input =
+      t > 10 && lander.status === Status.landed ? INPUT_NONE : pilot(world, lander, to, tuning);
     advance(world, lander, journey, input, events);
     if (lander.fuel < fuel) fuelUsed += fuel - lander.fuel;
     for (let i = 0; i < events.count; i++) {

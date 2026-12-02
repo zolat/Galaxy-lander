@@ -347,7 +347,8 @@ describe('determinism', () => {
     for (let i = 0; i < 2; i++) placeOnPad(landers[i], worlds[i], 0);
     let ended = -1;
     for (let k = 0; k < inputs.length; k++) {
-      for (let i = 0; i < 2; i++) advance(worlds[i], landers[i], journeys[i], inputs[k], buffers[i]);
+      for (let i = 0; i < 2; i++)
+        advance(worlds[i], landers[i], journeys[i], inputs[k], buffers[i]);
       const diff = landerDiff(landers[0], landers[1]);
       if (diff.length > 0) throw new Error(`tick ${k}: ${diff.join(', ')}`);
       expect(buffers[0].count).toBe(buffers[1].count);
