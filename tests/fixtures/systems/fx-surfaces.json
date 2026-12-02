@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "fx-surfaces",
+  "name": "Surfaces",
+  "bodies": [
+    {
+      "id": "ground",
+      "kind": "planet",
+      "name": "Ground",
+      "R": 200,
+      "g": 72,
+      "x": 0,
+      "y": 0,
+      "terrain": {
+        "seed": 3,
+        "amp": 0,
+        "zones": [
+          { "from": 20, "to": 50, "type": "dust" },
+          { "from": 60, "to": 100, "type": "ice" },
+          { "from": 110, "to": 150, "type": "rubber" },
+          { "from": 160, "to": 190, "type": "water" },
+          { "from": 200, "to": 230, "type": "lava" }
+        ]
+      }
+    }
+  ],
+  "pads": [
+    { "body": "ground", "at": 300 }
+  ],
+  "radius": 1500
+}

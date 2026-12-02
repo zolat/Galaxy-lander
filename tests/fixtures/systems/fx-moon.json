@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "id": "fx-moon",
+  "name": "Moon",
+  "bodies": [
+    {
+      "id": "home",
+      "kind": "planet",
+      "name": "Home",
+      "R": 120,
+      "g": 72,
+      "x": 0,
+      "y": 0,
+      "terrain": {
+        "seed": 21,
+        "amp": 5,
+        "zones": [
+          { "from": 200, "to": 260, "type": "dust" }
+        ]
+      }
+    },
+    {
+      "id": "moon",
+      "kind": "planet",
+      "name": "Moon",
+      "R": 52,
+      "g": 40,
+      "parent": "home",
+      "orbitR": 400,
+      "period": 44,
+      "phase": 300,
+      "terrain": { "seed": 9, "amp": 2.5, "base": "rock" }
+    }
+  ],
+  "pads": [
+    { "body": "home", "at": 0 },
+    { "body": "moon", "at": 90 }
+  ],
+  "radius": 700
+}

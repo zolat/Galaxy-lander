@@ -67,21 +67,21 @@ First guesses, all in `CONFIG.galaxy`, tuned in step 5:
 
 ## Validation
 
-Lifted from Planet Golf, on every system, hand-made or generated: `schema`, the reference errors, `placement`, `zone-empty`, `bodies-overlap`, `gate-in-body`, `gates-overlap`, `terrain-too-deep`, `terrain-kink`, `strong-surface-gravity`, `rail-speed`, `steep-terrain`, `zone-narrow`. Where one of them clears the ball's radius it clears the lander's reach.
+Lifted from Planet Golf, on every system, hand-made or generated: `schema`, the reference errors (`duplicate-id`, `unknown-parent`, `parent-cycle`, `unknown-body`), `placement`, `zone-empty`, `bodies-overlap`, `gate-in-body`, `gates-overlap`, `terrain-too-deep`, `terrain-kink`, `strong-surface-gravity`, `rail-speed`, `steep-terrain`, `zone-narrow`. Where one of them cleared the ball's radius it clears the lander's reach. `strong-surface-gravity` was tied to the ball's contact in Planet Golf; here one step of the pull at a lander's lowest standing place must stay under `validate.gravityStepMax` (10 u/s, Planet Golf's number, `// OPEN:` until the landing rule says what a lander needs). `zone-narrow` counts dust where Planet Golf counted sand. Planet Golf's `zone-hidden`, `auto-zone-cuts-hazard` (now the error `pad-on-liquid`), `rubber-trap` and its golf rules are not lifted.
 
 New:
 
 | Code | Severity | Fires when |
 |---|---|---|
 | `pad-not-planet` | error | A pad names a body that is not a planet |
-| `pads-overlap` | error | Two pads on one body with less than a pad's width plus 10 u of arc between them |
+| `pads-overlap` | error | Two pads on one body whose middles are less than a pad's width plus `validate.padGap` (10 u) of arc apart, measured at the nominal radius |
 | `pad-too-wide` | error | A pad's flat spans more than 60 degrees of its body |
 | `pad-on-liquid` | error | A pad paints over authored water or lava |
-| `gravity-outward` | error | Net gravity at a pad points outward at a sampled instant |
+| `gravity-outward` | error | Net gravity at the centre of a lander standing on a pad (the feet's depth above the flat) points outward at a sampled instant |
 | `weak-thrust` | error | Full thrust is under `validate.minThrustToWeight` (first guess 1.25) times the net gravity at a pad at its worst sampled instant |
-| `radius-exceeded` | error | A body's swept path with its gravity's range, or a gate, reaches outside the system's `radius` |
-| `speed-bound` | error | The speed a full tank can add, on top of a fall from the edge of the system, would outrun the sub-moves, a gate or a star's kill radius |
-| `rail-accel` | warning | A pad's body accelerates along its rail by more than `validate.padRailAccel` |
+| `radius-exceeded` | error | A body's swept path, with a lander's reach on its highest ground, or a gate, reaches outside the system's `radius`. Gravity's range joins it in step 3 |
+| `speed-bound` | error | The speed a full tank can add (`lander.thrust * lander.fuel`), on top of a fall into every well down to the hull's radius off the lowest ground (or a star's kill radius) and twice the fastest rail, would outrun the sub-moves, a gate or a star's kill radius |
+| `rail-accel` | warning | A pad's body accelerates along its rail by more than `validate.padRailAccel` (first guess 20 u/s^2). Reported at the pad |
 
 A hand-made system must be clean. The generator treats any error as "draw again".
 

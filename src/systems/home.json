@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "home",
+  "name": "Home",
+  "bodies": [
+    {
+      "id": "pip",
+      "kind": "planet",
+      "name": "Pip",
+      "R": 115,
+      "g": 72,
+      "x": 0,
+      "y": 0,
+      "look": "terra",
+      "terrain": {
+        "seed": 11,
+        "amp": 4,
+        "zones": [
+          { "from": 8, "to": 22, "type": "dust" }
+        ],
+        "features": [
+          { "at": 350, "w": 8, "h": 10 }
+        ]
+      }
+    }
+  ],
+  "pads": [
+    { "body": "pip", "at": 305 },
+    { "body": "pip", "at": 48 }
+  ],
+  "radius": 600
+}
