@@ -121,6 +121,17 @@ export interface RenderNumbers {
   readonly flameHalfU: number;
   /** The share of the flame's length that flickers, by a hash of the tick. */
   readonly flameFlicker: number;
+  // The point scheme's aim, drawn over the world (render/overlayView.ts).
+  /** px, the ring at a finger (round the fingertip, so it shows past it) and at the cursor. */
+  readonly aimRingTouchPx: number;
+  readonly aimRingMousePx: number;
+  /** The line's alpha from the lander to the aim, and the ring's; and the ring's fill when firing. */
+  readonly aimLineAlpha: number;
+  readonly aimRingAlpha: number;
+  readonly aimFireAlpha: number;
+  /** px: the target heading's tick outside the lander, its gap from the lander's reach and length. */
+  readonly aimTickGapPx: number;
+  readonly aimTickPx: number;
   /** px, the smallest the lander is drawn across, so it never vanishes when zoomed far out. */
   readonly landerMinPx: number;
 
@@ -213,6 +224,13 @@ export const RENDER: RenderNumbers = frozenCopy<RenderNumbers>({
   flameU: 24,
   flameHalfU: 2.2,
   flameFlicker: 0.22,
+  aimRingTouchPx: 30,
+  aimRingMousePx: 9,
+  aimLineAlpha: 0.28,
+  aimRingAlpha: 0.6,
+  aimFireAlpha: 0.3,
+  aimTickGapPx: 6,
+  aimTickPx: 12,
   landerMinPx: 16,
   dotSpacingPx: 11,
   dotRadiusPx: 1.7,
@@ -298,8 +316,26 @@ export interface Feel {
     readonly touchBottomReservePx: number;
     readonly compactTouchTopReservePx: number;
     readonly compactTouchBottomReservePx: number;
+    /** The bottom reserves with the point scheme, which has no buttons at the bottom. */
+    readonly touchPointBottomReservePx: number;
+    readonly compactTouchPointBottomReservePx: number;
     /** Fuel shares below this show as low. */
     readonly fuelLowFrac: number;
+  };
+  /** The point touch scheme (game/input/point.ts, docs/05 By touch). */
+  readonly touch: {
+    /** px round the lander on screen inside which the aim holds its last direction. */
+    readonly pointDeadPx: number;
+    /** Degrees: inside this of the target the turn is 0. */
+    readonly deadBandDeg: number;
+    /**
+     * The ease near the target: the turn rate asked for is this share of the error a tick (so
+     * 0.5 asks to close half the error in the next tick), never past full rate, and never past
+     * the speed from which the spin can still stop in time.
+     */
+    readonly easePerTick: number;
+    /** The share of the turn's angular acceleration the stopping speed is worked out with. */
+    readonly brakeShare: number;
   };
   readonly trail: {
     /** Samples kept, and ticks between samples. */
@@ -367,8 +403,12 @@ export const FEEL: Feel = frozenCopy<Feel>({
     touchBottomReservePx: 116,
     compactTouchTopReservePx: 72,
     compactTouchBottomReservePx: 24,
+    touchPointBottomReservePx: 24,
+    compactTouchPointBottomReservePx: 16,
     fuelLowFrac: 0.2,
   },
+  // OPEN: the point scheme's dead zone and ease (the owner's proposal, 2 December 2026).
+  touch: { pointDeadPx: 48, deadBandDeg: 1, easePerTick: 0.5, brakeShare: 0.7 },
   trail: { capacity: 360, everyTicks: 4 },
   wreck: {
     pieces: 7,

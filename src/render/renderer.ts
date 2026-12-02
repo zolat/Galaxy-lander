@@ -10,6 +10,7 @@ import { createBackground } from './background';
 import { createGlowTexture } from './glowTexture';
 import { createInterpFrame, interpolate, type InterpFrame } from './interpolate';
 import { createLanderView, type LanderView } from './landerView';
+import { createOverlayView } from './overlayView';
 import { createPadView, type PadView } from './padView';
 import { buildPlanetGeometry } from './planetGeometry';
 import { createPlanetView, type PlanetView } from './planetView';
@@ -93,7 +94,8 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
     wreckLayer,
     landerLayer,
   );
-  app.stage.addChild(background, world);
+  const overlay = createOverlayView();
+  app.stage.addChild(background, world, overlay.root);
 
   // The shared dot texture, built once per app, for the stars and the coast line's dots.
   const r = RENDER.dotTexturePx;
@@ -263,6 +265,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         landerView.update(f.x - ox, f.y - oy, f.heading, zoom, g.hud.throttle, f.tick);
       }
       worldToScreen(f.x, f.y, f.camX, f.camY, zoom, g.viewport, lander);
+      overlay.update(g.pointView, lander.x, lander.y, tuning.reach * zoom, state !== 'wrecked');
       app.render();
     },
 
@@ -284,6 +287,7 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
       trail = null;
       coast.destroy();
       wreck.destroy();
+      overlay.destroy();
       sky.destroy();
       dot.destroy(true);
       // After the pads, whose glow sprites are gone with them.

@@ -1,6 +1,6 @@
 import type { Feel } from '../core/feel';
 import { gameFrame } from '../game/game';
-import type { Command, InputSample, Insets, Viewport } from '../game/types';
+import type { Command, InputSample, Insets, TouchScheme, Viewport } from '../game/types';
 import type { Host } from './host';
 import type { InputAdapter } from './inputAdapter';
 
@@ -75,20 +75,29 @@ export function readSafe(hudRoot: HTMLElement): Insets {
  * The viewport the camera fits: the stage's size, less the safe areas and the HUD's reserves at
  * the top (the status chip) and the bottom (the hint, the descent panel and the fuel bar). A
  * short screen (a phone on its side) has the compact HUD, one row at the bottom, and smaller
- * reserves to match. With the touch keys on screen (`touch`) the touch reserves apply.
+ * reserves to match. With the touch keys on screen (`touch`) the touch reserves apply, smaller at
+ * the bottom with the point scheme, which has no buttons there.
  */
 export function readViewport(
   stage: HTMLElement,
   hudRoot: HTMLElement,
   feel: Feel,
   touch = false,
+  scheme: TouchScheme = 'point',
 ): Viewport {
   const rect = stage.getBoundingClientRect();
   const safe = readSafe(hudRoot);
   const hud = feel.hud;
   const compact = rect.height < hud.compactBelowPx;
   const touchTop = compact ? hud.compactTouchTopReservePx : hud.touchTopReservePx;
-  const touchBottom = compact ? hud.compactTouchBottomReservePx : hud.touchBottomReservePx;
+  const touchBottom =
+    scheme === 'point'
+      ? compact
+        ? hud.compactTouchPointBottomReservePx
+        : hud.touchPointBottomReservePx
+      : compact
+        ? hud.compactTouchBottomReservePx
+        : hud.touchBottomReservePx;
   return {
     w: rect.width,
     h: rect.height,

@@ -54,7 +54,36 @@ export interface WheelSample {
 export interface BlurSample {
   readonly kind: 'blur';
 }
-export type InputSample = KeySample | WheelSample | BlurSample;
+/** A pen counts as touch. */
+export type PointerDevice = 'touch' | 'mouse';
+/**
+ * A pointer on the play area (the stage), in CSS px from its top left. `leave` is a mouse that
+ * left the stage with no button down. `button` is PointerEvent.button on down, -1 otherwise.
+ */
+export interface PointerSample {
+  readonly kind: 'pointer';
+  readonly phase: 'down' | 'move' | 'up' | 'cancel' | 'leave';
+  readonly id: number;
+  readonly device: PointerDevice;
+  readonly x: number;
+  readonly y: number;
+  readonly button: number;
+}
+export type InputSample = KeySample | WheelSample | BlurSample | PointerSample;
+
+/** The touch scheme (docs/05, By touch): the owner's point scheme, or the stopgap buttons. */
+export type TouchScheme = 'point' | 'buttons';
+
+/** Player settings, apart from the Tuning panel's multipliers. */
+export interface Settings {
+  readonly touchScheme: TouchScheme;
+  /** The mouse aims as a finger does in the point scheme, and its left button fires. */
+  readonly pointMouse: boolean;
+}
+export const DEFAULT_SETTINGS: Settings = Object.freeze<Settings>({
+  touchScheme: 'point',
+  pointMouse: true,
+});
 
 /** px the HUD keeps at each edge, the safe areas included. */
 export interface Insets {
@@ -100,8 +129,9 @@ export type Command =
   | { readonly kind: 'setDev'; readonly key: DevKey; readonly value: number }
   /** The camera's zoom multiplier, as the wheel sets it. */
   | { readonly kind: 'setZoom'; readonly value: number }
-  /** Every dev multiplier and the zoom back to 1. */
+  /** Every dev multiplier and the zoom back to 1. Settings are kept. */
   | { readonly kind: 'resetTuning' }
+  | { readonly kind: 'setSettings'; readonly patch: Partial<Settings> }
   /**
    * Every tick's input from now on, in place of the controller's, until a command with null:
    * the test hook's way to fly. The controller keeps hearing the keys meanwhile.

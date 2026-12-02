@@ -10,6 +10,7 @@ import { Fail, Flag, Status, SURFACE_KEYS } from '../core/types';
 import type { SurfaceKey } from '../core/types';
 import type { Game } from './game';
 import type { SessionState, WreckReason } from './session';
+import type { TouchScheme } from './types';
 
 export type SurfaceName = SurfaceKey;
 
@@ -69,6 +70,9 @@ export interface HudModel {
   toastLimit: number;
   /** The key hint shows: from load until the first lift-off. */
   hintOn: boolean;
+  /** The settings the HUD reads: which touch scheme, and whether the mouse aims. */
+  touchScheme: TouchScheme;
+  pointMouse: boolean;
 }
 
 /** Every field of HudModel, for the signals. */
@@ -97,6 +101,8 @@ export const HUD_KEYS: readonly (keyof HudModel)[] = Object.freeze<(keyof HudMod
   'toastValue',
   'toastLimit',
   'hintOn',
+  'touchScheme',
+  'pointMouse',
 ]);
 
 export function createHudModel(): HudModel {
@@ -125,6 +131,8 @@ export function createHudModel(): HudModel {
     toastValue: 0,
     toastLimit: 0,
     hintOn: true,
+    touchScheme: 'point',
+    pointMouse: true,
   };
 }
 
@@ -230,6 +238,8 @@ export function deriveHud(g: Game, out: HudModel): void {
   out.toastValue = g.toastValue;
   out.toastLimit = g.toastLimit;
   out.hintOn = s.liftoffs === 0 && s.wrecks === 0;
+  out.touchScheme = g.settings.touchScheme;
+  out.pointMouse = g.settings.pointMouse;
 }
 
 /** The throttle the last tick burnt at: its input's, when the engine fired. */

@@ -120,8 +120,10 @@ test('the files that ship have no test hook', async ({ page }) => {
   expect(await page.evaluate(() => '__GL_TEST__' in window)).toBe(false);
 });
 
-test('the touch keys leave the lander and the readouts in view @hook', async ({ page }, info) => {
-  test.skip(info.project.name === 'desktop', 'the touch keys are for a phone');
+test('the point scheme leaves the lander and the readouts in view @hook', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'desktop', 'touch is for a phone');
   test.setTimeout(120_000);
   await page.goto('/');
   await waitForCanvas(page);
@@ -130,12 +132,12 @@ test('the touch keys leave the lander and the readouts in view @hook', async ({ 
       timeout: BOOT_MS,
     })
     .toBe(true);
-  await expect(page.locator('[data-touch-key]')).toHaveCount(6);
-  // Off the pad and turning, for a picture of flight with the keys on screen.
+  // The point scheme: only respawn and Tuning are buttons; the play area is the control.
+  await expect(page.locator('[data-touch-key]')).toHaveCount(2);
   const s = await page.evaluate(() => {
     const h = (window as HookWindow).__GL_TEST__!;
     h.run(60, 0, 8);
-    return h.step(20, 3, 6);
+    return h.step(10, 0, 4);
   });
   expect(s.state).toBe('flying');
   const viewport = page.viewportSize()!;
@@ -143,7 +145,19 @@ test('the touch keys leave the lander and the readouts in view @hook', async ({ 
   expect(s.screen.x).toBeLessThan(viewport.width);
   expect(s.screen.y).toBeGreaterThan(0);
   expect(s.screen.y).toBeLessThan(viewport.height);
+  // An aim finger off to the side of the lander, and a second finger firing.
+  const cdp = await page.context().newCDPSession(page);
+  const aim = { x: Math.min(viewport.width - 40, s.screen.x + 140), y: s.screen.y, id: 1 };
+  const fire = { x: 40, y: viewport.height - 40, id: 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [aim] });
+  const aiming = await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(8));
+  expect(aiming.point.aiming).toBe(true);
   await expect(page.locator('.hud-descent')).not.toHaveClass(/is-off/);
-  await shot(page, info, 'touch-flying');
+  await shot(page, info, 'point-aiming');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [aim, fire] });
+  const firing = await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(8));
+  expect(firing.point.firing).toBe(true);
+  await shot(page, info, 'point-firing');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.evaluate(() => (window as HookWindow).__GL_TEST__!.release());
 });

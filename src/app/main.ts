@@ -77,9 +77,16 @@ async function boot(built: Built): Promise<void> {
   );
   built.hud = hud;
 
+  let sizedFor = host.game.settings.touchScheme;
   const draw = (alpha: number): void => {
     if (built.down) return;
     const g = host.game;
+    // A change of touch scheme changes the HUD's reserves: the camera makes room again.
+    if (g.settings.touchScheme !== sizedFor) {
+      sizedFor = g.settings.touchScheme;
+      resize();
+      return;
+    }
     renderer.draw(g, alpha);
     pushSignals(hud.hud, g.hud, HUD_KEYS);
     hud.devVersion.value = g.devVersion;
@@ -87,7 +94,10 @@ async function boot(built: Built): Promise<void> {
   };
 
   const resize = (): void => {
-    setViewport(host.game, readViewport(stageEl, hudEl, FEEL, hud.touch.value));
+    setViewport(
+      host.game,
+      readViewport(stageEl, hudEl, FEEL, hud.touch.value, host.game.settings.touchScheme),
+    );
     draw(0);
   };
   // The first touch shows the touch keys, and the camera makes room for them.
@@ -120,7 +130,6 @@ async function boot(built: Built): Promise<void> {
             game: () => host.game,
             frames,
             loop: () => built.loop,
-            renderer,
             ready: () => drawn,
             devOpen: () => hud.devOpen.value,
           }),

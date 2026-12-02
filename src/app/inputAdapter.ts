@@ -1,5 +1,5 @@
 import { FEEL } from '../core/feel';
-import { isKeyCode, type InputSample, type KeyCode } from '../game/types';
+import { isKeyCode, type InputSample, type KeyCode, type PointerSample } from '../game/types';
 
 /** The DOM's input turned into plain samples, drained once a frame (lifted from Planet Golf). */
 export interface InputAdapter {
@@ -36,6 +36,12 @@ interface TargetLike {
  * held down when focus moves to a field still has its release sampled, so nothing stays held.
  * The wheel over `surface` zooms. Losing focus, hiding the page or pressing the Cmd or Windows
  * key (whose key ups the browser may never send) releases every key.
+ *
+ * Pointers on `surface` (the stage: the play area) become pointer samples in CSS px from its top
+ * left, for the point scheme. A press captures its pointer, so its moves and its end come here
+ * wherever the finger goes. The HUD's buttons sit over the stage in #hud, so their own pointers
+ * never reach it. A mouse moving with no button down is sampled too (the mouse aims as it moves),
+ * and one leaving the stage is a `leave`.
  */
 export function attachInput(surface: HTMLElement, win: Window): InputAdapter {
   const doc = win.document;
@@ -92,7 +98,52 @@ export function attachInput(surface: HTMLElement, win: Window): InputAdapter {
     queue.push({ kind: 'wheel', deltaY: e.deltaY * scale });
   };
 
-  const onBlur = (): void => release();
+  const pointer = (phase: PointerSample['phase'], e: PointerEvent, button = -1): void => {
+    const r = surface.getBoundingClientRect();
+    queue.push({
+      kind: 'pointer',
+      phase,
+      id: e.pointerId,
+      device: e.pointerType === 'mouse' ? 'mouse' : 'touch',
+      x: e.clientX - r.left,
+      y: e.clientY - r.top,
+      button,
+    });
+  };
+  /** Pointers pressed on the stage and not yet ended. */
+  const pressed = new Set<number>();
+  const onPointerDown = (e: PointerEvent): void => {
+    e.preventDefault();
+    // A focused control (a Tuning slider) would take the next key: the play area takes focus away.
+    const active = doc.activeElement as { blur?: () => void } | null;
+    if (active !== null && active !== doc.body) active.blur?.();
+    try {
+      surface.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer already gone cannot be captured: its end still comes to the stage.
+    }
+    pressed.add(e.pointerId);
+    pointer('down', e, e.button);
+  };
+  const onPointerMove = (e: PointerEvent): void => {
+    if (pressed.has(e.pointerId) || e.pointerType === 'mouse') pointer('move', e);
+  };
+  const end = (phase: 'up' | 'cancel', e: PointerEvent): void => {
+    if (!pressed.delete(e.pointerId)) return;
+    pointer(phase, e);
+  };
+  const onPointerUp = (e: PointerEvent): void => end('up', e);
+  const onPointerCancel = (e: PointerEvent): void => end('cancel', e);
+  const onLostCapture = (e: PointerEvent): void => end('cancel', e);
+  const onPointerLeave = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && !pressed.has(e.pointerId)) pointer('leave', e);
+  };
+  const onContextMenu = (e: Event): void => e.preventDefault();
+
+  const onBlur = (): void => {
+    pressed.clear();
+    release();
+  };
   const onVisibility = (): void => {
     if (doc.visibilityState === 'hidden') release();
   };
@@ -102,6 +153,13 @@ export function attachInput(surface: HTMLElement, win: Window): InputAdapter {
   win.addEventListener('blur', onBlur);
   doc.addEventListener('visibilitychange', onVisibility);
   surface.addEventListener('wheel', onWheel, { passive: false });
+  surface.addEventListener('pointerdown', onPointerDown);
+  surface.addEventListener('pointermove', onPointerMove);
+  surface.addEventListener('pointerup', onPointerUp);
+  surface.addEventListener('pointercancel', onPointerCancel);
+  surface.addEventListener('lostpointercapture', onLostCapture);
+  surface.addEventListener('pointerleave', onPointerLeave);
+  surface.addEventListener('contextmenu', onContextMenu);
 
   return {
     drain(out: InputSample[]): void {
@@ -117,6 +175,14 @@ export function attachInput(surface: HTMLElement, win: Window): InputAdapter {
       win.removeEventListener('blur', onBlur);
       doc.removeEventListener('visibilitychange', onVisibility);
       surface.removeEventListener('wheel', onWheel);
+      surface.removeEventListener('pointerdown', onPointerDown);
+      surface.removeEventListener('pointermove', onPointerMove);
+      surface.removeEventListener('pointerup', onPointerUp);
+      surface.removeEventListener('pointercancel', onPointerCancel);
+      surface.removeEventListener('lostpointercapture', onLostCapture);
+      surface.removeEventListener('pointerleave', onPointerLeave);
+      surface.removeEventListener('contextmenu', onContextMenu);
+      pressed.clear();
       queue.length = 0;
       held.clear();
     },

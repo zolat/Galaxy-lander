@@ -47,6 +47,9 @@ export const STRINGS = Object.freeze({
 
   'hint.keys': '◀ ▶ or A D turn. ▲, W or Space fires, with Shift for half. R respawns.',
   'hint.touch': '◀ ▶ turn. Hold ▲ to fire, ½ for half thrust. ↺ respawns.',
+  'hint.point': 'Touch where you want the nose to point. A second finger fires the engine.',
+  'hint.keysMouse':
+    '◀ ▶ or A D turn, or point with the mouse. ▲, W, Space or a click fires. Shift for half. R respawns.',
 
   'touch.left': 'Turn anticlockwise',
   'touch.right': 'Turn clockwise',
@@ -71,6 +74,10 @@ export const STRINGS = Object.freeze({
   'knob.limits': 'Landing limits',
   'knob.preview': 'Coast line length',
   'knob.zoom': 'Zoom',
+  'dev.scheme': 'Touch',
+  'dev.schemePoint': 'Point',
+  'dev.schemeButtons': 'Buttons',
+  'dev.pointMouse': 'Mouse points and fires',
 
   'error.boot': 'Galaxy Lander could not start.',
 });

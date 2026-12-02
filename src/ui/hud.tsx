@@ -10,6 +10,7 @@ import { TOUCH_CSS, TouchKeys } from './components/TouchKeys';
 import { Toast } from './components/Toast';
 import { createSignals, type Signals } from './hudSignals';
 import { t } from './strings';
+import type { StringKey } from './strings';
 import { HUD_CSS } from './styles';
 
 /** Handle on the DOM HUD layer that sits above the canvas. */
@@ -32,7 +33,19 @@ export interface Hud {
 }
 
 /** The attributes the root effect writes on #hud, for CSS and for the end-to-end tests. */
-const ROOT_ATTRIBUTES = ['data-state', 'data-fuel', 'data-throttle', 'data-touch'] as const;
+const ROOT_ATTRIBUTES = [
+  'data-state',
+  'data-fuel',
+  'data-throttle',
+  'data-touch',
+  'data-scheme',
+] as const;
+
+/** The hint for how the player is flying: the touch scheme, or the keys with or without the mouse. */
+function hintKey(touch: boolean, hud: Signals<HudModel>): StringKey {
+  if (touch) return hud.touchScheme.value === 'point' ? 'hint.point' : 'hint.touch';
+  return hud.pointMouse.value ? 'hint.keysMouse' : 'hint.keys';
+}
 
 function HudRoot({
   hud,
@@ -54,14 +67,12 @@ function HudRoot({
       </div>
       <Toast hud={hud} />
       <div class="hud-bottom">
-        {hud.hintOn.value ? (
-          <p class="hud-hint">{t(touch.value ? 'hint.touch' : 'hint.keys')}</p>
-        ) : null}
+        {hud.hintOn.value ? <p class="hud-hint">{t(hintKey(touch.value, hud))}</p> : null}
         <DescentPanel hud={hud} />
         <FuelBar hud={hud} />
       </div>
       <DevPanel actions={actions} devVersion={devVersion} open={devOpen} />
-      <TouchKeys actions={actions} shown={touch} devOpen={devOpen} />
+      <TouchKeys actions={actions} shown={touch} devOpen={devOpen} hud={hud} />
     </>
   );
 }
@@ -93,6 +104,7 @@ export function mountHud(
     root.setAttribute('data-fuel', String(Math.round(hud.fuelPct.value)));
     root.setAttribute('data-throttle', String(hud.throttle.value));
     root.setAttribute('data-touch', String(touch.value));
+    root.setAttribute('data-scheme', hud.touchScheme.value);
   });
 
   render(

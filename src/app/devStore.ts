@@ -18,5 +18,9 @@ export function devSnapshot(g: Game): DevSnapshot {
     preview: g.dev.preview,
     zoom: g.camera.manual,
   };
-  return Object.freeze({ knobs: knobDefs(g.feel), values: Object.freeze(values) });
+  return Object.freeze({
+    knobs: knobDefs(g.feel),
+    values: Object.freeze(values),
+    settings: g.settings,
+  });
 }

@@ -11,10 +11,10 @@
  */
 import { LOOP } from '../core/feel';
 import { packInput } from '../core/lander';
+import { worldToScreen } from '../game/camera';
 import type { Game } from '../game/game';
 import type { HudModel } from '../game/hudModel';
-import type { DevKey } from '../game/types';
-import type { Renderer } from '../render/renderer';
+import type { DevKey, Settings } from '../game/types';
 import type { FrameRunner } from './frame';
 import type { LoopHandle } from './loop';
 
@@ -38,7 +38,10 @@ export interface TestState {
     pad: number;
     body: number;
   };
-  /** The lander's centre on the screen as last drawn, px. */
+  /**
+   * The lander's centre on the screen, px, through the camera as the game has it now (as the point
+   * scheme measures its aim): right after undrawn frames too.
+   */
   screen: { x: number; y: number };
   journey: { checkpoint: number; best: number };
   counts: { liftoffs: number; landings: number; wrecks: number; respawns: number };
@@ -73,6 +76,9 @@ export interface TestState {
   descent: { body: number; height: number; vn: number; vt: number; tilt: number };
   /** Ticks the game has run since the hook took over real time. */
   manualTicks: number;
+  settings: Settings;
+  /** The point scheme's view: aiming, firing, and the target heading (radians) once set. */
+  point: { aiming: boolean; firing: boolean; hasTarget: boolean; target: number };
 }
 
 export interface TestHook {
@@ -103,13 +109,14 @@ export interface TestHook {
   respawn(): void;
   /** A dev multiplier, as the Tuning panel sets it. Applied at the next frame start. */
   setDev(key: DevKey, value: number): void;
+  /** Settings, as the Tuning panel sets them. Applied at the next frame start. */
+  setSettings(patch: Partial<Settings>): void;
 }
 
 export interface HookDeps {
   readonly game: () => Game;
   readonly frames: FrameRunner;
   readonly loop: () => LoopHandle | null;
-  readonly renderer: Renderer;
   readonly ready: () => boolean;
   readonly devOpen: () => boolean;
 }
@@ -144,7 +151,7 @@ export function createTestHook(deps: HookDeps): TestHook {
     const s = g.session;
     const t = g.world.tuning;
     const b = g.world.bodies;
-    deps.renderer.landerScreen(screen);
+    worldToScreen(l.x, l.y, g.camera.x, g.camera.y, g.camera.zoom, g.viewport, screen);
     return {
       tick: g.world.tick,
       state: s.state,
@@ -216,6 +223,13 @@ export function createTestHook(deps: HookDeps): TestHook {
         tilt: g.descent.tilt,
       },
       manualTicks,
+      settings: { ...g.settings },
+      point: {
+        aiming: g.pointView.aiming,
+        firing: g.pointView.firing,
+        hasTarget: g.pointView.hasTarget,
+        target: g.pointView.target,
+      },
     };
   };
 
@@ -277,6 +291,9 @@ export function createTestHook(deps: HookDeps): TestHook {
     },
     setDev(key: DevKey, value: number): void {
       deps.frames.push({ kind: 'setDev', key, value });
+    },
+    setSettings(patch: Partial<Settings>): void {
+      deps.frames.push({ kind: 'setSettings', patch });
     },
   };
 }

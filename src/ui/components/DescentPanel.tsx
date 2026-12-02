@@ -111,6 +111,7 @@ export const DESCENT_CSS = `
   .hud-descent.is-off { display: none; }
   .hud-cell { padding: 2px 3px 3px; }
   .hud-cell-value { font-size: 14px; }
+  .hud-cell-limit { font-size: 8px; letter-spacing: 0; }
 }
 @media (min-width: 600px) and (min-height: 520px) {
   .hud-cell-value { font-size: 20px; }

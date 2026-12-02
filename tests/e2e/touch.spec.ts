@@ -3,7 +3,7 @@ import { expect, test } from './helpers/console';
 import { openGame, shot, type HookWindow } from './helpers/game';
 
 /*
- * The stopgap touch keys on a phone (docs/05, By touch: stopgap touch keys, step 1), by real
+ * The stopgap touch keys on a phone (docs/05, By touch: the buttons scheme), by real
  * touch: held touches through the browser's own touch input, with real time stopped by the hook.
  * Throttle held lifts off and burns fuel, a second thumb on a turn button turns at the same time,
  * and respawn puts the lander back. The readouts stay clear of every button.
@@ -32,10 +32,21 @@ async function boxes(page: Page, selector: string): Promise<Box[]> {
   );
 }
 
+/** The buttons scheme, as the Tuning panel picks it (the point scheme is the default). */
+async function useButtons(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const h = (window as HookWindow).__GL_TEST__!;
+    h.setSettings({ touchScheme: 'buttons' });
+    h.step(0);
+  });
+  await expect(page.locator('[data-touch-key]')).toHaveCount(6);
+}
+
 test('the touch keys fly the lander by real touch @hook', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone-portrait', 'a phone held upright, by touch');
   test.setTimeout(120_000);
   await openGame(page);
+  await useButtons(page);
   const keys = page.locator('[data-touch-key]');
   await expect(keys).toHaveCount(6);
   await expect(page.locator('#hud')).toHaveAttribute('data-touch', 'true');
@@ -111,6 +122,7 @@ test('a finger sliding off a touch key lets go of it @hook', async ({ page }, in
   test.skip(info.project.name !== 'phone-portrait', 'a phone held upright, by touch');
   test.setTimeout(120_000);
   await openGame(page);
+  await useButtons(page);
   const cdp = await page.context().newCDPSession(page);
   const throttle = await centre(page.locator('[data-touch-key="throttle"]'));
   await page.evaluate(() => (window as HookWindow).__GL_TEST__!.manual(true));

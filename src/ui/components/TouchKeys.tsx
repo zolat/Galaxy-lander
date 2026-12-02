@@ -2,7 +2,9 @@ import type { Signal } from '@preact/signals';
 import { useEffect, useMemo } from 'preact/hooks';
 import { createTouchKeyState } from '../../game/input/touchKeys';
 import type { TouchKey } from '../../game/input/touchKeys';
+import type { HudModel } from '../../game/hudModel';
 import type { HudActions } from '../actions';
+import type { Signals } from '../hudSignals';
 import { t } from '../strings';
 import { BIG_PX, EDGE_PX, GAP_PX, KEY_PX, SMALL_PX } from '../touchLayout';
 import type { StringKey } from '../strings';
@@ -43,10 +45,12 @@ export function TouchKeys({
   actions,
   shown,
   devOpen,
+  hud,
 }: {
   readonly actions: HudActions;
   readonly shown: Signal<boolean>;
   readonly devOpen: Signal<boolean>;
+  readonly hud: Signals<HudModel>;
 }) {
   const state = useMemo(() => createTouchKeyState(), []);
   const push = (samples: ReturnType<typeof state.release>): void => {
@@ -55,6 +59,12 @@ export function TouchKeys({
 
   // Hidden or unmounted with a thumb down: let go, so nothing stays held.
   useEffect(() => () => push(state.releaseAll()), [state]);
+
+  // With the point scheme the play area is the control: only respawn and Tuning show.
+  const buttons = hud.touchScheme.value === 'buttons';
+  useEffect(() => {
+    if (!buttons) push(state.releaseAll());
+  }, [buttons, state]);
 
   if (!shown.value) return null;
 
@@ -110,7 +120,7 @@ export function TouchKeys({
 
   return (
     <div class="touch-keys">
-      {FLY_KEYS.map(fly)}
+      {buttons ? FLY_KEYS.map(fly) : null}
       <button
         type="button"
         class="touch-key touch-small touch-respawn"

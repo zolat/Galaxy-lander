@@ -21,18 +21,22 @@ import type { Descent } from '../core/readout';
 import type { EventBuffer, Lander, System } from '../core/types';
 import { advance, createWorld, placeOnPad, seek } from '../core/world';
 import type { World } from '../core/world';
-import { createCamera, setManualZoom, snapCamera, stepCamera } from './camera';
+import { createCamera, setManualZoom, snapCamera, stepCamera, worldToScreen } from './camera';
 import type { CameraInput, CameraState } from './camera';
 import { createHudModel, deriveHud, wreckToast, wreckToastUnits } from './hudModel';
 import type { HudModel, ToastId } from './hudModel';
 import { createKeyController } from './input/controller';
 import type { FlightController } from './input/controller';
+import { combineInputs } from './input/combine';
 import { keyAction } from './input/keys';
+import { createPointController } from './input/point';
+import type { PointController, PointView } from './input/point';
 import { createSession, sessionRespawn, sessionTick } from './session';
 import type { Session } from './session';
 import { breakTrail, clearTrail, createTrail, pushTrail } from './trail';
 import type { Trail } from './trail';
-import type { Command, DevKey, InputSample, Viewport } from './types';
+import { DEFAULT_SETTINGS } from './types';
+import type { Command, DevKey, InputSample, ScreenPoint, Settings, Viewport } from './types';
 import { clearWreck, createWreck, startWreck, stepWreck } from './wreck';
 import type { WreckModel } from './wreck';
 
@@ -43,6 +47,8 @@ export interface GameOptions {
   readonly dev?: DevTuning;
   /** Default FEEL. */
   readonly feel?: Feel;
+  /** Default DEFAULT_SETTINGS. */
+  readonly settings?: Settings;
 }
 
 /** The state before the last tick, for interpolation. */
@@ -73,7 +79,17 @@ export interface Game {
   readonly journey: Journey;
   readonly events: EventBuffer;
   readonly session: Session;
+  /** The keys. */
   readonly controller: FlightController;
+  /**
+   * The point scheme: fingers when the touch scheme is `point`, and the mouse when `pointMouse`
+   * is on. Its input is combined with the keys' (input/combine.ts).
+   */
+  readonly point: PointController;
+  /** What the point scheme is doing, for the drawn feedback. */
+  readonly pointView: PointView;
+  /** Replaced, never changed. */
+  settings: Settings;
   readonly camera: CameraState;
   readonly camIn: CameraInput;
   /** Made again with the tuning: its length follows the preview multiplier. */
@@ -115,6 +131,10 @@ export function createGame(o: GameOptions): Game {
   const descent = createDescent();
   const coast = createCoast(tuning);
   const camera = createCamera();
+  const settings = o.settings ?? DEFAULT_SETTINGS;
+  const point = createPointController(feel.touch);
+  point.setTouch(settings.touchScheme === 'point');
+  point.setMouse(settings.pointMouse);
   const camIn: CameraInput = {
     state: session.state,
     system: o.system,
@@ -138,6 +158,9 @@ export function createGame(o: GameOptions): Game {
     events: createEvents(),
     session,
     controller: createKeyController(),
+    point,
+    pointView: point.view,
+    settings,
     camera,
     camIn,
     coast,
@@ -194,6 +217,11 @@ export function gameInput(g: Game, sample: InputSample): void {
     if (sample.phase === 'down' && !sample.repeat) respawnNow(g);
     return;
   }
+  if (sample.kind === 'pointer') {
+    g.point.sample(sample);
+    return;
+  }
+  if (sample.kind === 'blur') g.point.sample(sample);
   g.controller.sample(sample);
 }
 
@@ -216,13 +244,20 @@ export function gameCommand(g: Game, cmd: Command): void {
     case 'script':
       g.script = cmd.input;
       return;
+    case 'setSettings':
+      g.settings = Object.freeze({ ...g.settings, ...cmd.patch });
+      g.point.setTouch(g.settings.touchScheme === 'point');
+      g.point.setMouse(g.settings.pointMouse);
+      g.devVersion += 1;
+      return;
   }
 }
 
 /** One tick: the input, `advance`, the session, then the drawn-only models and the camera. */
 export function gameTick(g: Game): void {
   copyPrev(g, false);
-  const input = g.script ?? g.controller.input();
+  pointContext(g);
+  const input = g.script ?? combineInputs(g.controller.input(), g.point.input());
   const world = g.world;
   const l = g.lander;
   const s = g.session;
@@ -275,6 +310,7 @@ export function gameTick(g: Game): void {
  */
 export function endFrame(g: Game): void {
   readFrame(g);
+  pointContext(g);
   deriveHud(g, g.hud);
 }
 
@@ -307,6 +343,25 @@ function readFrame(g: Game): void {
   g.coastValid = flying;
   readDescent(g.world, l, g.descent);
   g.flight = flying ? flightState(g.world, l) : FlightState.landed;
+}
+
+const landerScreen: ScreenPoint = { x: 0, y: 0 };
+
+/** The point scheme's view of this tick: the lander where the camera draws it, and the turn. */
+function pointContext(g: Game): void {
+  const l = g.lander;
+  const cam = g.camera;
+  const t = g.world.tuning;
+  worldToScreen(l.x, l.y, cam.x, cam.y, cam.zoom, g.viewport, landerScreen);
+  g.point.setContext({
+    landerX: landerScreen.x,
+    landerY: landerScreen.y,
+    heading: l.heading,
+    spin: l.spin,
+    turnRate: t.turnRate,
+    turnAccel: t.turnAccel,
+    h: t.h,
+  });
 }
 
 function setToast(g: Game, id: ToastId, value: number, limit: number, ticks: number): void {

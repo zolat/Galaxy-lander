@@ -1,9 +1,10 @@
-import type { Command, KeySample, KnobDef, KnobId } from '../game/types';
+import type { Command, KeySample, KnobDef, KnobId, Settings } from '../game/types';
 
 /** What the Tuning panel shows: each slider and its value now. */
 export interface DevSnapshot {
   readonly knobs: readonly KnobDef[];
   readonly values: Readonly<Record<KnobId, number>>;
+  readonly settings: Settings;
 }
 
 /**

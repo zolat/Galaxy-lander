@@ -134,6 +134,44 @@ export function DevPanel({
       }}
     >
       <h2 class="dev-title">{t('dev.title')}</h2>
+      <fieldset class="dev-choice">
+        <legend>{t('dev.scheme')}</legend>
+        {(
+          [
+            ['point', 'dev.schemePoint'],
+            ['buttons', 'dev.schemeButtons'],
+          ] as const
+        ).map(([id, label]) => (
+          <label key={id} class="dev-radio">
+            <input
+              type="radio"
+              name="dev-scheme"
+              value={id}
+              data-setting={`scheme-${id}`}
+              checked={snap.settings.touchScheme === id}
+              onChange={(e) => {
+                // Focus back to the game, or the arrow keys would pick the other scheme.
+                e.currentTarget.blur();
+                actions.send({ kind: 'setSettings', patch: { touchScheme: id } });
+              }}
+            />
+            <span>{t(label)}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label class="dev-radio">
+        <input
+          type="checkbox"
+          data-setting="point-mouse"
+          checked={snap.settings.pointMouse}
+          onChange={(e) => {
+            const on = e.currentTarget.checked;
+            e.currentTarget.blur();
+            actions.send({ kind: 'setSettings', patch: { pointMouse: on } });
+          }}
+        />
+        <span>{t('dev.pointMouse')}</span>
+      </label>
       <div class="dev-knobs">
         {snap.knobs.map((def) => (
           <Knob key={def.id} def={def} value={snap.values[def.id]} send={actions.send} />
@@ -197,6 +235,10 @@ export const DEV_PANEL_CSS = `
   line-height: 1.1;
 }
 .dev-knobs { display: flex; flex-direction: column; gap: 6px; }
+.dev-choice { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; border: 0; }
+.dev-choice legend { width: 100%; padding: 0; margin-bottom: 2px; color: var(--fuel); font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.dev-radio { display: inline-flex; align-items: center; gap: 8px; min-height: var(--min-target); cursor: pointer; color: var(--dim); }
+#hud .dev-sheet input[type='radio'], #hud .dev-sheet input[type='checkbox'] { width: 20px; height: 20px; margin: 0; accent-color: var(--fuel); }
 .dev-knob { display: flex; flex-direction: column; gap: 4px; }
 .dev-knob-head { display: flex; justify-content: space-between; gap: 8px; color: var(--dim); }
 .dev-knob-head output { color: var(--ink); font-variant-numeric: tabular-nums; }

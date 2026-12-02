@@ -18,18 +18,31 @@ Whatever the device, a controller produces one thing each tick: a turn from -8 t
 | M | The map (step 4) |
 | Esc | The menu (step 4) |
 | Backquote | The Tuning panel |
+| Mouse over the play area, left button | The nose points at the cursor; the button is full throttle (the point scheme's mouse form, `pointMouse`). A held turn key wins the turn |
 
 Keys are read by physical position (`KeyboardEvent.code`). A gamepad, if it comes cheaply: the left stick turns, the right trigger is the throttle in eighths.
 
-### By touch: two schemes to judge (step 2)
+### By touch
 
-Both are built behind one controller interface, switchable from the Tuning panel, and the owner keeps one by playing them, as Planet Golf built four shot controls and kept one.
+Every touch scheme is built behind one controller interface (`game/input/controller.ts`), its input combined with the keys' (a held turn key wins the turn, the throttle is the larger of the two), and switchable from the Tuning panel's Touch setting. The owner keeps one by playing them, as Planet Golf built four shot controls and kept one.
 
-**Buttons.** The off-hand thumb has two turn buttons side by side. The other thumb has one large throttle area: touching it burns, and sliding the thumb up and down it sets the throttle in eighths, full at the top. It is the arcade machine's layout and it matches the keys exactly.
+**Point (built, the default; the owner's proposal of 2 December 2026: "point towards finger, and pressing a second finger engages thrust").** `game/input/point.ts`.
 
-**Stick.** One thumb anywhere on the play area: the direction from where it landed to where it is now is where the lander should point, and how far it is dragged is the throttle. The controller turns the lander towards that direction at the turn rate, with a proportional ease near the target so it does not hunt. It needs one thumb, it works the same on the underside of a planet, and it hides the turn rate from the player.
+- The first finger down on the play area is the aim finger. While it is down the nose turns towards it: the target heading is the direction from the lander, where the camera draws it this tick, to the finger. The engine pushes along the heading, so a burn carries the lander towards the finger.
+- The turn is the core's turn input: full rate when far off, then the smallest of full rate, an ease (half the error a tick) and the speed from which the spin can still stop in the error left, rounded to eighths; inside a dead band of 1 degree the turn is 0. It settles without overshoot from any heading at `dev.turn` 0.25 to 4 (tested against the core's own step).
+- Within `FEEL.touch.pointDeadPx` (48 px, about a fingertip) of the lander on screen the target holds its last value.
+- Any further finger down while an aim finger is down fires: full throttle while one is down. Lifting it stops the burn.
+- Lifting the aim finger holds the heading. A fire finger still down keeps firing along it, and the next finger to land becomes the aim finger. A single finger alone never fires. A blur, a hidden page or a cancel lets go of everything.
+- With a mouse (`pointMouse`, a switch on the Tuning panel, on by default) the nose follows the cursor while it is over the play area, and the left button fires.
+- Drawn feedback (`render/overlayView.ts`): a faint line from the lander towards the finger, a ring at the finger, and a tick outside the lander on the target heading's side. While firing the ring fills and the line turns amber.
+- On touch only respawn and Tuning are buttons (top right). The readouts sit at the top, under the status chip.
+- `// OPEN:` no half throttle by touch (on or off; the second finger's place could set the throttle later). Two fingers are no longer free for a pinch zoom. The dead zone's size (48 px, about a fingertip). The ease's gain. Whether the aim is measured from the lander or from the screen's centre: from the lander, the camera's own movement moves the target under a finger that is still.
 
-**Stopgap touch keys (step 1).** So step 1 can be flown on a phone before the two schemes exist, on-screen keys show when the primary pointer is coarse or once a touch is seen (`ui/components/TouchKeys.tsx`, `game/input/touchKeys.ts`). Two turn buttons at the bottom left, a large throttle button with a half throttle button beside it at the bottom right, and respawn and Tuning at the top right, each at least 56 px. A flying button is the keys it stands for: a press pushes their key downs through the input adapter and a release, a cancel or a finger sliding off pushes the ups, so the key controller sees one kind of input. Each button holds its own pointer, so a turn and the throttle work at once. With the keys on screen the descent panel and the fuel bar move to the top under the status chip (on a phone on its side, into the top row), the key hint names the buttons, and the camera keeps the touch reserves of `FEEL.hud`. `// OPEN:` a stopgap: step 2's schemes replace it.
+**Buttons (built in step 1 as a stopgap).** The off-hand thumb has two turn buttons side by side at the bottom left; the other has a large throttle button and a half throttle button beside it at the bottom right; respawn and Tuning sit at the top right (`ui/components/TouchKeys.tsx`, `game/input/touchKeys.ts`). A button is the keys it stands for: a press pushes their key downs through the input adapter, and a release, a cancel or a finger sliding off pushes the ups. Each button holds its own pointer, so a turn and the throttle work at once. With these buttons the readouts move to the top and the camera keeps a larger bottom reserve. `// OPEN:` a stopgap; it stays as the second scheme to judge against point.
+
+**Stick (to come in step 2).** One thumb anywhere on the play area: the direction from where it landed to where it is now is where the lander should point, and how far it is dragged is the throttle. The controller turns the lander towards that direction at the turn rate, with a proportional ease near the target so it does not hunt. It needs one thumb, it works the same on the underside of a planet, and it hides the turn rate from the player.
+
+On-screen controls show when the primary pointer is coarse, or once a touch is seen, and the key hint names the scheme's gesture.
 
 Either way: touch sizes are config per kind of input, a left-handed setting mirrors the layout, and a second finger on the play area that is not on a control is a pinch (zoom and pan), as in Planet Golf.
 
@@ -53,7 +66,7 @@ All text is DOM from `ui/strings.ts`. The canvas draws shapes only.
 
 ### The Tuning panel (step 1)
 
-Backquote opens and closes it; Escape closes it while focus is inside. Letting go of a slider dragged by a pointer gives focus back to the game, so the arrow keys fly the lander; a slider reached by Tab keeps focus and its arrows. One slider each for the dev multipliers gravity, thrust, turn rate, fuel, the landing limits and the coast line's length, one for the camera's zoom, and Reset. It never pauses the world. In step 1 the values live in memory only.
+Backquote opens and closes it; Escape closes it while focus is inside. Letting go of a slider dragged by a pointer gives focus back to the game, so the arrow keys fly the lander; a slider reached by Tab keeps focus and its arrows. The touch scheme (Point or Buttons) and the mouse's point switch, one slider each for the dev multipliers gravity, thrust, turn rate, fuel, the landing limits and the coast line's length, one for the camera's zoom, and Reset. A Tuning button at the top right opens it on a touch screen. It never pauses the world. In step 1 the values live in memory only.
 
 ## A hop from the player's side
 
