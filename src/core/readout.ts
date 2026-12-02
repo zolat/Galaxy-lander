@@ -53,20 +53,24 @@ export function createDescent(): Descent {
 
 /** Where a point is over a terrain: its polar angle's segment and the ground's radius there. */
 interface Under {
+  /** In: the point, relative to the body's centre. */
+  x: number;
+  y: number;
+  /** Out. */
   seg: number;
   ground: number;
 }
 
-const UNDER: Under = { seg: 0, ground: 0 };
+const UNDER: Under = { x: 0, y: 0, seg: 0, ground: 0 };
 
 /**
- * Into `UNDER`: the segment under the polar angle of `x, y` (relative to the body's centre) and
- * the ground's radius there, the vertex radii linear between vertices, with a liquid read at its
- * level. The same index rule as the contact query.
+ * Into `UNDER`: the segment under the polar angle of `UNDER.x, UNDER.y` and the ground's radius
+ * there, the vertex radii linear between vertices, with a liquid read at its level. The same index
+ * rule as the contact query. The point travels in the record so no float crosses the call.
  */
-function groundUnder(terrain: Terrain, x: number, y: number): void {
+function groundUnder(terrain: Terrain): void {
   const n = terrain.n;
-  let th = atan2(y, x);
+  let th = atan2(UNDER.y, UNDER.x);
   if (th < 0) th += TAU;
   const f = th * terrain.invStep;
   let i = Math.floor(f) | 0;
@@ -96,7 +100,9 @@ export function readDescent(world: World, lander: Lander, out: Descent): void {
     if (terrain === null) continue;
     const cx = lander.x - bodies[4 * i];
     const cy = lander.y - bodies[4 * i + 1];
-    groundUnder(terrain, cx, cy);
+    UNDER.x = cx;
+    UNDER.y = cy;
+    groundUnder(terrain);
     const height = Math.sqrt(cx * cx + cy * cy) - UNDER.ground;
     if (height < bestHeight) {
       bestHeight = height;
@@ -137,11 +143,15 @@ export function readDescent(world: World, lander: Lander, out: Descent): void {
   for (let f = 0; f < 2; f++) {
     const px = f === 0 ? fx + sx : fx - sx;
     const py = f === 0 ? fy - sy : fy + sy;
-    groundUnder(terrain, px, py);
+    UNDER.x = px;
+    UNDER.y = py;
+    groundUnder(terrain);
     const footHeight = Math.sqrt(px * px + py * py) - UNDER.ground - tuning.footR;
     if (footHeight < height) height = footHeight;
   }
-  groundUnder(terrain, cx, cy);
+  UNDER.x = cx;
+  UNDER.y = cy;
+  groundUnder(terrain);
   const surface = terrain.surf[UNDER.seg];
 
   const rvx = lander.vx - bodies[k + 2];

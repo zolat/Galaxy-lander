@@ -345,7 +345,6 @@ describe('determinism', () => {
     const journeys = [createJourney(), createJourney()];
     const buffers = [createEvents(), createEvents()];
     for (let i = 0; i < 2; i++) placeOnPad(landers[i], worlds[i], 0);
-    let ended = -1;
     for (let k = 0; k < inputs.length; k++) {
       for (let i = 0; i < 2; i++)
         advance(worlds[i], landers[i], journeys[i], inputs[k], buffers[i]);
@@ -355,7 +354,6 @@ describe('determinism', () => {
       for (let e = 0; e < buffers[0].count; e++) {
         expect(buffers[0].items[e]).toEqual(buffers[1].items[e]);
       }
-      if (ended < 0 && landers[0].status >= Status.crashed) ended = k;
     }
     expect(worlds[0].bodies).toEqual(worlds[1].bodies);
     expect(journeys[0]).toEqual(journeys[1]);

@@ -338,7 +338,10 @@ export interface Lander {
   status: StatusId;
   /** Landed: the body ridden. Otherwise the last body touched, or -1. */
   body: number;
-  /** Landed: offset from that body's centre. */
+  /**
+   * Landed: offset from that body's centre. A wreck: its offset from the body it struck as that
+   * body was when the step ended, to draw it riding a moving one.
+   */
   offX: number;
   offY: number;
   /** Last contact surface, and the ground normal there (landed: the ground line's normal). */

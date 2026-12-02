@@ -82,12 +82,11 @@ function rootOf(system: System, body: number): number {
  * Straight-line distance from the home pad's body to this pad's body, at their rails' centres.
  * A body on a rail is taken at the fixed centre its chain of rails circles, so a moon's orbit does
  * not make the number wobble. Pads on the home body, or on a moon of it, are at distance 0.
- *
- * OPEN: a moon is taken at its parent's place, so landing on a moon of the home planet banks
- * nothing. Step 3's distances are between systems, thousands of units apart, where this does not
- * show.
  */
 export function padDistance(world: World, pad: number): number {
+  // OPEN: a moon is taken at its parent's place, so landing on a moon of the home planet banks
+  // nothing. Step 3's distances are between systems, thousands of units apart, where this does
+  // not show.
   const system = world.system;
   const home = system.bodies[rootOf(system, system.pads[0].body)];
   const there = system.bodies[rootOf(system, system.pads[pad].body)];

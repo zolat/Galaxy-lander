@@ -157,6 +157,8 @@ export function step(
   } else {
     // 1. The turn. The spin moves towards the commanded rate by at most turnAccel * h; the
     // heading then turns by spin * h, spread across the drift's pieces below.
+    // OPEN: rate control (the input commands a rate, reached quickly) or momentum (the input
+    // pushes the spin, which keeps going).
     const want = (inputTurn(input) / TURN_STEPS) * tuning.turnRate;
     const most = tuning.turnAccel * h;
     const gap = want - lander.spin;

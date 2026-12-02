@@ -13,8 +13,8 @@
  * | A foot on solid ground, not closing        | Nothing: pushed out by its penetration      |
  * | A foot on solid ground, closing            | The touchdown is judged                     |
  *
- * "Closing" is the lander centre's velocity against the planet, along the touched normal: the
- * speeds are the centre's (`// OPEN:` the centre and not the foot).
+ * "Closing" is the lander centre's velocity against the planet, along the touched normal, and
+ * every speed the judgement measures is the centre's too.
  *
  * The touchdown is measured against the ground line: the line between the points of ground
  * closest to the two feet, whatever segment the closing foot met. When both points lie on one
@@ -305,11 +305,14 @@ function pushOut(lander: Lander, pose: Pose): void {
   pose.ry += dy;
 }
 
-/** Records the offset on the body, for a wreck to be drawn on a moving planet. */
+/**
+ * The lander is a wreck. Its offset from the body, as the body is when the step ends, is kept so
+ * the wreck can be drawn riding a moving planet. The wreck itself moves no more.
+ */
 function wreckOn(lander: Lander, status: Lander['status']): void {
   lander.status = status;
-  lander.offX = lander.x - FRAME.bx;
-  lander.offY = lander.y - FRAME.by;
+  lander.offX = lander.x - FRAME.ex;
+  lander.offY = lander.y - FRAME.ey;
 }
 
 /** The measures against the contact in `QUERY`: for a hull strike and a bounce. */
@@ -460,6 +463,7 @@ function touchDown(
     }
   }
 
+  // OPEN: the speeds are the centre's, not the closing foot's, so a spin adds nothing to them.
   const rvx = lander.vx - FRAME.bvx;
   const rvy = lander.vy - FRAME.bvy;
   MEASURES.vn = -(rvx * nx + rvy * ny);
@@ -471,6 +475,8 @@ function touchDown(
   lander.ny = ny;
   lander.flags |= Flag.contact;
 
+  // OPEN: landed or crashed, with no middle band between them. A landed lander does not slide,
+  // on ice or anywhere.
   let fail = judgeTouchdown(tuning, MEASURES);
   if (fail === Fail.none) {
     // OPEN: the heading is set to the ground normal on landing.
