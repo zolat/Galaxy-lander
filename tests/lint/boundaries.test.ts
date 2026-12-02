@@ -340,8 +340,17 @@ describe('ESLint layer boundaries', { timeout: 30_000 }, () => {
       expect(banned?.message).toContain('layer table');
     });
 
-    // OPEN: Planet Golf also proves an extensionless .tsx import resolves into its layer. Step 1
-    // has no .tsx file to import (src/ui is empty), so that case returns with the first one.
+    it('places an extensionless .tsx import in its layer', async () => {
+      const target = 'src/ui/hud.tsx';
+      expect(existsSync(path.join(ROOT, target)), `this check imports ${target}`).toBe(true);
+
+      expect(await problems(production, 'src/app/fixture.ts', importing('../ui/hud'))).toEqual([]);
+
+      // Banned for the layer, not unresolved: the resolver found the file.
+      const [banned] = await lint(production, 'src/game/fixture.ts', importing('../ui/hud'));
+      expect(banned?.ruleId).toBe(LAYER_RULE);
+      expect(banned?.message).toContain('layer table');
+    });
 
     it('places imports written under tools and tests, which tsconfig.json does not include', async () => {
       for (const target of ['src/core/config.ts', 'src/game/clock.ts']) {

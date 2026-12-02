@@ -4,8 +4,8 @@
  * Enums are frozen `as const` objects with a derived id type. The ids are small integers so they
  * can index typed arrays (surface tables) and sit in bit masks.
  *
- * The lander's own types (its record, status, input and journey) are not here yet: they arrive
- * with the lander, beside these.
+ * The lander's own types (its record, status, failures and events) sit at the end, beside the
+ * world's. The input and the journey live with the code that reads them (lander.ts, journey.ts).
  */
 
 /**
@@ -54,8 +54,45 @@ export const Flag = Object.freeze({
   liftoff: 128,
 } as const);
 
-export const EventKind = Object.freeze({ impact: 1, warp: 2 } as const);
+/** What a step can report (docs/03, "The step", bookkeeping). */
+export const EventKind = Object.freeze({
+  warp: 1,
+  liftoff: 2,
+  landed: 3,
+  wrecked: 4,
+  bounce: 5,
+  banked: 6,
+} as const);
 export type EventKindId = (typeof EventKind)[keyof typeof EventKind];
+
+/** Lander status. Everything from `crashed` up is a wreck, which `isWrecked` relies on. */
+export const Status = Object.freeze({
+  flying: 0,
+  landed: 1,
+  crashed: 2,
+  water: 3,
+  lava: 4,
+  sun: 5,
+  blackhole: 6,
+} as const);
+export type StatusId = (typeof Status)[keyof typeof Status];
+
+/** A crash, a liquid or a star: the lander is gone until it respawns. */
+export function isWrecked(status: StatusId): boolean {
+  return status >= Status.crashed;
+}
+
+/** Which landing limit a touchdown broke first. `hull` is the hull striking the ground. */
+export const Fail = Object.freeze({
+  none: 0,
+  tooFast: 1,
+  sideways: 2,
+  tilted: 3,
+  spinning: 4,
+  steep: 5,
+  hull: 6,
+} as const);
+export type FailId = (typeof Fail)[keyof typeof Fail];
 
 export type LookKey = 'terra' | 'ocean' | 'dust' | 'ice' | 'moon' | 'magma' | 'heavy' | 'rubber';
 
@@ -197,20 +234,41 @@ export interface System {
 
 /**
  * One thing the step reports. Records are preallocated and reused (events.ts), so every field is
- * always present. The fields of the other kind hold neutral values. The lander's events
- * (lift-off, landed, crash, banked) extend this with the lander.
+ * always present, and the fields another kind does not use hold neutral values (0, -1 for an
+ * index, `Fail.none`, false).
  */
 export interface SimEvent {
   kind: EventKindId;
-  /** Impact: the contact point. Warp: the entry point. */
+  /**
+   * Warp: the entry point. Lift-off, landed, bounce and a wreck: the lander's centre. Banked: the
+   * pad's middle, in the world's frame.
+   */
   x: number;
   y: number;
-  /** Impact only: surface normal, speed into the surface, surface and body. */
+  /** The ground normal (landed: the ground line's), or 0, 0. */
   nx: number;
   ny: number;
-  speed: number;
-  surface: SurfaceId;
+  /** The body touched, or -1. */
   body: number;
+  surface: SurfaceId;
+  /** The pad landed on, lifted off or banked, or -1. */
+  pad: number;
+  /**
+   * The touchdown's measures (landed, a crash, bounce): speed into the ground and along it
+   * (u/s, the centre's, against the body), tilt against the ground line's normal (radians,
+   * signed), spin (rad/s) and the ground line's slope against the local vertical (radians).
+   */
+  vn: number;
+  vt: number;
+  tilt: number;
+  spin: number;
+  slope: number;
+  /** The limit a crash broke first, `Fail.none` otherwise. */
+  fail: FailId;
+  /** Landed: every measure within half its limit. */
+  perfect: boolean;
+  /** Banked: the distance gained, u. */
+  value: number;
   /** Warp only: the exit point and the index of the entry gate. */
   x2: number;
   y2: number;
@@ -260,4 +318,40 @@ export interface Issue {
   readonly path: readonly (string | number)[];
   /** Seconds into the system's motion, for a scrubber. */
   readonly time?: number;
+}
+
+/**
+ * The lander (docs/03, "The lander"). A plain record of numbers, one per lander, owned by whoever
+ * steps it. `copyLander` copies every field.
+ */
+export interface Lander {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Radians, screen orientation. The way the engine pushes: the lander's "up". */
+  heading: number;
+  /** Radians per second, clockwise positive. */
+  spin: number;
+  /** Whole fuel units. One unit is one eighth of full throttle for one tick. */
+  fuel: number;
+  status: StatusId;
+  /** Landed: the body ridden. Otherwise the last body touched, or -1. */
+  body: number;
+  /** Landed: offset from that body's centre. */
+  offX: number;
+  offY: number;
+  /** Last contact surface, and the ground normal there (landed: the ground line's normal). */
+  surface: SurfaceId;
+  nx: number;
+  ny: number;
+  /** Landed: the pad's index in the compiled system, or -1 for open ground. */
+  pad: number;
+  airTicks: number;
+  warpTicks: number;
+  /** Body with the largest mu / d^2 at the start of the last flying step, -1 for none. */
+  dominant: number;
+  flags: number;
+  /** Times the radial failsafe ran. Must stay 0. */
+  recoveries: number;
 }

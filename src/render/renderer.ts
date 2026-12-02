@@ -1,14 +1,23 @@
-import { Container, Graphics, Rectangle } from 'pixi.js';
-import { RENDER } from '../core/feel';
-import type { F64, LookKey, System } from '../core/types';
+import { Container, Graphics, Rectangle, SmoothGraphics } from 'pixi.js';
+import { FEEL, RENDER } from '../core/feel';
+import { BodyKind } from '../core/types';
+import type { LookKey, System } from '../core/types';
+import { worldToScreen } from '../game/camera';
+import type { Game } from '../game/game';
+import type { ScreenPoint } from '../game/types';
+import { wreckAlpha } from '../game/wreck';
 import { createBackground } from './background';
 import { createGlowTexture } from './glowTexture';
+import { createInterpFrame, interpolate, type InterpFrame } from './interpolate';
+import { createLanderView, type LanderView } from './landerView';
 import { createPadView, type PadView } from './padView';
 import { buildPlanetGeometry } from './planetGeometry';
 import { createPlanetView, type PlanetView } from './planetView';
+import { createPredictionView, type PredictionView } from './predictionView';
 import { createStage, type Stage } from './stage';
-import { LOOKS, SURFACE_COLOURS } from './theme';
-import { createFit, fitBox } from './viewMaths';
+import { LOOKS, SURFACE_COLOURS, THEME } from './theme';
+import { createTrailView, type TrailView } from './trailView';
+import { createWreckView, type WreckView } from './wreckView';
 
 /** Numbers per body in a body buffer: x, y, vx, vy (core/bodies.ts). */
 const BODY_STRIDE = 4;
@@ -19,12 +28,8 @@ const TINTABLE = 0xffffff;
 /** px of empty margin round the dot texture's disc, so its anti-aliased edge is not cut off. */
 const DOT_MARGIN_PX = 1;
 
-/** What one frame draws: where the bodies are, and the tick (fractional while interpolating). */
-export interface DrawFrame {
-  /** The body buffer of the loaded system, four numbers per body (core/bodies.ts). */
-  readonly bodies: F64;
-  readonly tick: number;
-}
+/** Coast.end for ground: where a ghost of a moving body is worth drawing. */
+const END_GROUND = 1;
 
 /** What the scene graph holds, for the tests: every display object, and the loaded system. */
 export interface RenderCensus {
@@ -36,8 +41,14 @@ export interface Renderer {
   readonly stage: Stage;
   /** Builds every static view of the system once, and destroys the previous system's. */
   loadSystem(system: System): void;
-  /** Draws the loaded system as `frame` has its bodies, then renders. */
-  draw(frame: DrawFrame): void;
+  /**
+   * Draws `g` `alpha` of the way from its previous tick to its current one, and ends with
+   * `app.render()`. Reads the game and writes nothing in it. Throws Error when the game's system
+   * is not the one loadSystem built.
+   */
+  draw(g: Game, alpha: number): void;
+  /** The drawn lander's centre on the screen, px, as the last draw placed it. */
+  landerScreen(out: ScreenPoint): void;
   /** Counts the scene graph by a walk. Test-only cost: never called in the frame path. */
   census(): RenderCensus;
   destroy(): void;
@@ -51,10 +62,10 @@ function countNodes(root: Container): number {
 }
 
 /**
- * The step 1 renderer (a smoke, to be replaced by the game's): the sky, and the loaded system's
- * planets and pads drawn with Planet Golf's views, framed by fitting the system's view box to the
- * screen. The world is one render group, so the camera moves one matrix and never touches the
- * tessellated shapes inside it.
+ * The game's scene graph: the sky, then the world as one render group (the planets, the pads,
+ * the ghost of a moving body, the trail, the coast line, a wreck's pieces and the lander), drawn
+ * interpolated between the last two ticks. The camera moves the world group's one matrix and
+ * never touches the shapes inside it.
  *
  * Hard rule 7: PixiJS is never handed a world coordinate. Everything is drawn relative to the
  * camera's sector, whose origin `origin` is subtracted before a position reaches a view. Step 1
@@ -68,10 +79,23 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   const world = new Container({ label: 'world', isRenderGroup: true });
   const bodiesLayer = new Container({ label: 'bodies' });
   const padsLayer = new Container({ label: 'pads' });
-  world.addChild(bodiesLayer, padsLayer);
+  const ghostLayer = new Container({ label: 'ghost' });
+  const trailLayer = new Container({ label: 'trail' });
+  const coastLayer = new Container({ label: 'coast' });
+  const wreckLayer = new Container({ label: 'wreck' });
+  const landerLayer = new Container({ label: 'lander' });
+  world.addChild(
+    bodiesLayer,
+    padsLayer,
+    ghostLayer,
+    trailLayer,
+    coastLayer,
+    wreckLayer,
+    landerLayer,
+  );
   app.stage.addChild(background, world);
 
-  // The shared dot texture, built once per app, for the stars. The Graphics is only the stamp.
+  // The shared dot texture, built once per app, for the stars and the coast line's dots.
   const r = RENDER.dotTexturePx;
   const stamp = new Graphics().circle(0, 0, r).fill(TINTABLE);
   const dot = app.renderer.generateTexture({
@@ -89,26 +113,42 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
   // The shared glow texture: every soft glow is a tinted sprite of it.
   const glow = createGlowTexture(app.renderer, RENDER.glowTexturePx);
 
-  // The background is per app, laid out on every renderer resize.
   const sky = createBackground(dot);
   background.addChild(sky.root);
   stage.onResize((w, h) => sky.resize(w, h));
   sky.resize(app.screen.width, app.screen.height);
 
+  const coast: PredictionView = createPredictionView(RENDER.maxDots, dot);
+  coastLayer.addChild(coast.root);
+  const wreck: WreckView = createWreckView(FEEL.wreck.pieces);
+  wreckLayer.addChild(wreck.root);
+
   /** The camera sector's origin in world units. */
   const origin = { x: 0, y: 0 };
-  const fit = createFit();
+  const anchor: ScreenPoint = { x: 0, y: 0 };
+  const lander: ScreenPoint = { x: 0, y: 0 };
 
   let loaded: System | null = null;
   /** A view per body index; null for a body that is not a planet. */
   let planets: (PlanetView | null)[] = [];
   let pads: PadView[] = [];
+  /** One ring at the largest moving planet's radius, scaled to the one the line meets. */
+  let ghost: SmoothGraphics | null = null;
+  let ghostR = 0;
+  let frame: InterpFrame = createInterpFrame(0);
+  let trail: TrailView | null = null;
+  let landerView: LanderView | null = null;
 
   const unload = (): void => {
     for (const view of planets) view?.destroy();
     planets = [];
     for (const view of pads) view.destroy();
     pads = [];
+    ghost?.destroy({ context: true });
+    ghost = null;
+    ghostR = 0;
+    landerView?.destroy();
+    landerView = null;
     loaded = null;
   };
 
@@ -139,37 +179,105 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
         padsLayer.addChild(view.root);
         return view;
       });
+      for (const body of system.bodies) {
+        if (body.kind === BodyKind.planet && body.moves) ghostR = Math.max(ghostR, body.R);
+      }
+      if (ghostR > 0) {
+        // A pixel line, so the ring keeps its width whatever planet it is scaled to.
+        ghost = new SmoothGraphics()
+          .circle(0, 0, ghostR)
+          .stroke({ width: RENDER.outlinePx, color: THEME.ink, pixelLine: true });
+        ghost.label = 'ghost';
+        ghost.alpha = RENDER.ghostAlpha;
+        ghost.visible = false;
+        ghostLayer.addChild(ghost);
+      }
+      frame = createInterpFrame(system.bodies.length);
       loaded = system;
     },
 
-    draw(frame: DrawFrame): void {
+    draw(g: Game, alpha: number): void {
       const system = loaded;
-      if (system === null) throw new Error('no system is loaded: call loadSystem first');
-      const bodies = frame.bodies;
+      if (system === null || g.system !== system) {
+        throw new Error(`system "${g.system.id}" is not the loaded system: call loadSystem first`);
+      }
+      const f = frame;
+      interpolate(g, alpha, f);
+      const bodies = f.bodies;
+      const zoom = f.zoom;
+      const ox = origin.x;
+      const oy = origin.y;
+      const tuning = g.world.tuning;
+
       for (let i = 0; i < planets.length; i++) {
-        planets[i]?.update(
-          bodies[BODY_STRIDE * i] - origin.x,
-          bodies[BODY_STRIDE * i + 1] - origin.y,
-        );
+        planets[i]?.update(bodies[BODY_STRIDE * i] - ox, bodies[BODY_STRIDE * i + 1] - oy);
       }
       for (const view of pads) {
         const k = BODY_STRIDE * view.body;
-        view.update(bodies[k] - origin.x, bodies[k + 1] - origin.y);
+        view.update(bodies[k] - ox, bodies[k + 1] - oy);
       }
-      // OPEN: the camera. A fixed fit of the whole system for the smoke; the game's camera
-      // (lifted from Planet Golf's game/camera.ts) replaces it with the lander.
-      const v = system.view;
-      fitBox(
-        { x0: v.x0 - origin.x, y0: v.y0 - origin.y, x1: v.x1 - origin.x, y1: v.y1 - origin.y },
-        app.screen.width,
-        app.screen.height,
-        RENDER.fitPadPx,
-        fit,
-      );
-      world.scale.set(fit.zoom);
-      world.position.set(fit.x, fit.y);
-      sky.update(0, 0, frame.tick);
+      // The camera point is drawn at the focus, so the origin goes where the camera puts it.
+      worldToScreen(ox, oy, f.camX, f.camY, zoom, g.viewport, anchor);
+      world.scale.set(zoom);
+      world.position.set(anchor.x, anchor.y);
+      sky.update(f.camX - ox, f.camY - oy, f.tick);
+
+      const state = g.session.state;
+      if (trail === null || trail.capacity !== g.trail.capacity) {
+        trail?.destroy();
+        trail = createTrailView(g.trail.capacity);
+        trailLayer.addChild(trail.root);
+      }
+      trail.update(g.trail, zoom, ox, oy, state === 'flying', f.x, f.y);
+
+      const c = g.coast;
+      if (g.coastValid && c.count > 0) {
+        coast.update(c, zoom, ox, oy);
+      } else {
+        coast.hide();
+      }
+      if (ghost !== null) {
+        const b = c.endBody;
+        const show =
+          g.coastValid &&
+          c.end === END_GROUND &&
+          b >= 0 &&
+          b < system.bodies.length &&
+          system.bodies[b].moves;
+        ghost.visible = show;
+        if (show) {
+          ghost.position.set(c.endBodyX - ox, c.endBodyY - oy);
+          ghost.scale.set(system.bodies[b].R / ghostR);
+        }
+      }
+
+      wreck.update(g.wreck, wreckAlpha(g.wreck, g.feel.wreck), ox, oy);
+
+      if (landerView === null) {
+        landerView = createLanderView(tuning);
+        landerLayer.addChild(landerView.root);
+      }
+      if (state === 'wrecked') {
+        landerView.hide();
+      } else {
+        const full = tuning.fuelUnits;
+        landerView.update(
+          f.x - ox,
+          f.y - oy,
+          f.heading,
+          zoom,
+          full > 0 ? g.lander.fuel / full : 0,
+          g.hud.throttle,
+          f.tick,
+        );
+      }
+      worldToScreen(f.x, f.y, f.camX, f.camY, zoom, g.viewport, lander);
       app.render();
+    },
+
+    landerScreen(out: ScreenPoint): void {
+      out.x = lander.x;
+      out.y = lander.y;
     },
 
     census(): RenderCensus {
@@ -181,6 +289,10 @@ export async function createRenderer(host: HTMLElement): Promise<Renderer> {
 
     destroy(): void {
       unload();
+      trail?.destroy();
+      trail = null;
+      coast.destroy();
+      wreck.destroy();
       sky.destroy();
       dot.destroy(true);
       // After the pads, whose glow sprites are gone with them.

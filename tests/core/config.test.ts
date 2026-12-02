@@ -313,7 +313,14 @@ describe('core config', () => {
 
   describe('DEFAULT_DEV', () => {
     it('is every multiplier at 1', () => {
-      expect(DEFAULT_DEV).toEqual({ gravity: 1, thrust: 1, turn: 1, fuel: 1, preview: 1 });
+      expect(DEFAULT_DEV).toEqual({
+        gravity: 1,
+        thrust: 1,
+        turn: 1,
+        fuel: 1,
+        preview: 1,
+        limits: 1,
+      });
       expect(Object.isFrozen(DEFAULT_DEV)).toBe(true);
     });
   });
@@ -568,6 +575,9 @@ describe('core config', () => {
         [8, { pad: { halfWidth: 0 } }],
         [8, { journey: { respawnTicks: 1.5 } }],
         [8, { journey: { respawnTicks: -1 } }],
+        [9, { validate: { speedMargin: 1 } }],
+        [9, { validate: { speedMargin: 0.5 } }],
+        [9, { lander: { turnRate: 100_000 } }],
       ];
 
       it('all hold for CONFIG', () => {
@@ -581,8 +591,10 @@ describe('core config', () => {
         expect(() => resolveTuning(config)).toThrow(new RegExp(`invariant ${invariant} `));
       });
 
-      it('has a case for each of the seven (Planet Golf numbered them, and its cup rule 4 is gone)', () => {
-        expect([...new Set(BROKEN.map(([invariant]) => invariant))]).toEqual([1, 2, 3, 5, 6, 7, 8]);
+      it('has a case for each of the eight (Planet Golf numbered them, and its cup rule 4 is gone)', () => {
+        expect([...new Set(BROKEN.map(([invariant]) => invariant))]).toEqual([
+          1, 2, 3, 5, 6, 7, 8, 9,
+        ]);
       });
 
       /*
@@ -611,6 +623,10 @@ describe('core config', () => {
         [3, { limits: { atmoDragMax: 29.9 } }, { limits: { atmoDragMax: 30.1 } }],
         // 20 * h reaches 0.25 at 1/80.
         [3, { sim: { h: 1 / 81 } }, { sim: { h: 1 / 79 } }],
+        // The sweep, turnRate * DEG * 13 u / 120, reaches half of 38.4 u at 10,154.6 degrees/s.
+        [9, { lander: { turnRate: 10_150 } }, { lander: { turnRate: 10_160 } }],
+        // The default sweep is 0.378 u: (1 - 1 / margin) * 38.4 reaches it at a margin of 1.00994.
+        [9, { validate: { speedMargin: 1.01 } }, { validate: { speedMargin: 1.009 } }],
       ];
 
       it.each(EDGES)(
@@ -644,6 +660,8 @@ describe('core config', () => {
         { turn: 4.01 },
         { preview: 0 },
         { preview: 4.01 },
+        { limits: 0 },
+        { limits: 4.01 },
       ])('invariant 6 throws for a dev tuning with %j', (dev) => {
         expect(() => resolveTuning(CONFIG, { ...DEFAULT_DEV, ...dev })).toThrow(/invariant 6 /);
       });
@@ -653,7 +671,15 @@ describe('core config', () => {
         expect(max).toBe(4);
         const allowed: DevTuning[] = [
           { ...DEFAULT_DEV, gravity: 0, fuel: 0 },
-          { ...DEFAULT_DEV, gravity: max, fuel: max, thrust: max, turn: max, preview: max },
+          {
+            ...DEFAULT_DEV,
+            gravity: max,
+            fuel: max,
+            thrust: max,
+            turn: max,
+            preview: max,
+            limits: max,
+          },
         ];
         for (const dev of allowed) expect(() => resolveTuning(CONFIG, dev)).not.toThrow();
 

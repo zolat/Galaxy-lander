@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/core/config';
 import { clearEvents, createEvents, nextEvent } from '../../src/core/events';
-import { EventKind, Surface } from '../../src/core/types';
+import { EventKind, Fail, Surface } from '../../src/core/types';
 import type { SimEvent } from '../../src/core/types';
 
 /** A record as `nextEvent` hands it out, before the caller writes anything. */
@@ -11,9 +11,17 @@ const blank = (kind: SimEvent['kind']): SimEvent => ({
   y: 0,
   nx: 0,
   ny: 0,
-  speed: 0,
-  surface: Surface.rock,
   body: -1,
+  surface: Surface.rock,
+  pad: -1,
+  vn: 0,
+  vt: 0,
+  tilt: 0,
+  spin: 0,
+  slope: 0,
+  fail: Fail.none,
+  perfect: false,
+  value: 0,
   x2: 0,
   y2: 0,
   gate: -1,
@@ -28,11 +36,11 @@ describe('core events', () => {
       expect(buf.count).toBe(0);
       expect(buf.dropped).toBe(0);
       expect(new Set(buf.items).size).toBe(buf.items.length);
-      for (const item of buf.items) expect(item).toEqual(blank(EventKind.impact));
+      for (const item of buf.items) expect(item).toEqual(blank(EventKind.warp));
     });
 
     it('gives every record the same fields in the same order', () => {
-      const fields = Object.keys(blank(EventKind.impact));
+      const fields = Object.keys(blank(EventKind.landed));
       for (const item of createEvents(4).items) expect(Object.keys(item)).toEqual(fields);
     });
 
@@ -67,7 +75,7 @@ describe('core events', () => {
   describe('nextEvent', () => {
     it('hands out the records in order and counts them', () => {
       const buf = createEvents(3);
-      const kinds = [EventKind.impact, EventKind.warp, EventKind.impact];
+      const kinds = [EventKind.landed, EventKind.warp, EventKind.wrecked];
       kinds.forEach((kind, index) => {
         const event = nextEvent(buf, kind);
         expect(event).toBe(buf.items[index]);
@@ -79,41 +87,49 @@ describe('core events', () => {
 
     it('returns null once full and counts each drop', () => {
       const buf = createEvents(2);
-      const first = nextEvent(buf, EventKind.impact);
+      const first = nextEvent(buf, EventKind.wrecked);
       const second = nextEvent(buf, EventKind.warp);
       if (first === null || second === null) throw new Error('the buffer filled early');
-      first.speed = 80;
+      first.vn = 80;
       second.gate = 1;
 
       for (let drop = 1; drop <= 3; drop++) {
-        expect(nextEvent(buf, EventKind.impact)).toBeNull();
+        expect(nextEvent(buf, EventKind.bounce)).toBeNull();
         expect(buf.count).toBe(2);
         expect(buf.dropped).toBe(drop);
       }
       // A drop leaves the events already recorded alone.
-      expect(first).toEqual({ ...blank(EventKind.impact), speed: 80 });
+      expect(first).toEqual({ ...blank(EventKind.wrecked), vn: 80 });
       expect(second).toEqual({ ...blank(EventKind.warp), gate: 1 });
     });
 
     it('drops everything when the capacity is 0', () => {
       const buf = createEvents(0);
-      expect(nextEvent(buf, EventKind.impact)).toBeNull();
+      expect(nextEvent(buf, EventKind.landed)).toBeNull();
       expect(buf.count).toBe(0);
       expect(buf.dropped).toBe(1);
     });
 
     it('resets a reused record, so nothing carries over from an earlier step', () => {
       const buf = createEvents(1);
-      const impact = nextEvent(buf, EventKind.impact);
-      if (impact === null) throw new Error('the buffer has room for one event');
-      Object.assign(impact, {
+      const landed = nextEvent(buf, EventKind.landed);
+      if (landed === null) throw new Error('the buffer has room for one event');
+      Object.assign(landed, {
         x: 1.5,
         y: -2.5,
         nx: 0.6,
         ny: -0.8,
-        speed: 120.25,
-        surface: Surface.rubber,
         body: 3,
+        surface: Surface.rubber,
+        pad: 2,
+        vn: 12.5,
+        vt: -3.25,
+        tilt: 0.125,
+        spin: 0.5,
+        slope: 0.0625,
+        fail: Fail.tilted,
+        perfect: true,
+        value: 640,
         x2: 7.5,
         y2: 8.5,
         gate: 2,
@@ -121,7 +137,7 @@ describe('core events', () => {
 
       clearEvents(buf);
       const warp = nextEvent(buf, EventKind.warp);
-      expect(warp).toBe(impact);
+      expect(warp).toBe(landed);
       expect(warp).toEqual(blank(EventKind.warp));
     });
   });
@@ -130,9 +146,9 @@ describe('core events', () => {
     it('empties the buffer, forgets the drops and keeps the records', () => {
       const buf = createEvents(2);
       const records = [...buf.items];
-      nextEvent(buf, EventKind.impact);
-      nextEvent(buf, EventKind.impact);
-      nextEvent(buf, EventKind.impact);
+      nextEvent(buf, EventKind.landed);
+      nextEvent(buf, EventKind.landed);
+      nextEvent(buf, EventKind.landed);
       expect(buf.count).toBe(2);
       expect(buf.dropped).toBe(1);
 

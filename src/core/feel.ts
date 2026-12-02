@@ -3,7 +3,8 @@
  * apart from CONFIG, in this file, so tuning one never changes `configHash`. Each is deep-frozen.
  *
  * Lifted from the groups at the end of Planet Golf's config.ts, taking only what the files lifted
- * so far read. Feel numbers for input, camera and HUD come with the code that reads them.
+ * so far read: LOOP, RENDER (src/render) and FEEL (src/game: the camera, the HUD, the trail and
+ * the drawn-only wreck).
  */
 import { frozenCopy } from './config';
 
@@ -75,6 +76,53 @@ export interface RenderNumbers {
   readonly padGlowAlpha: number;
   /** px kept clear round the system's view box when the camera fits it to the screen. */
   readonly fitPadPx: number;
+
+  // The lander and its flame, drawn in code (docs/05, Look). Placeholders until step 8.
+  /** px, the lander's outline. A pixel line, so it keeps its width at every zoom. */
+  readonly landerOutlinePx: number;
+  /** u, the width of a leg's strut. */
+  readonly landerLegU: number;
+  /** u, the engine bell: how far below the centre it starts and ends, and its half-widths. */
+  readonly bellTopU: number;
+  readonly bellBottomU: number;
+  readonly bellTopHalfU: number;
+  readonly bellBottomHalfU: number;
+  /** u, the flame's length at full throttle from the bell's mouth, and its half-width there. */
+  readonly flameU: number;
+  readonly flameHalfU: number;
+  /** The share of the flame's length that flickers, by a hash of the tick. */
+  readonly flameFlicker: number;
+  /** u, the fuel arc: its gap outside the hull, and its width. */
+  readonly fuelArcGapU: number;
+  readonly fuelArcU: number;
+  /** The fuel arc's track alpha (the empty part). */
+  readonly fuelTrackAlpha: number;
+  /** px, the smallest the lander is drawn across, so it never vanishes when zoomed far out. */
+  readonly landerMinPx: number;
+
+  // The coast line (docs/05, What the screen tells you).
+  /** px between the coast line's dots, and a dot's radius. */
+  readonly dotSpacingPx: number;
+  readonly dotRadiusPx: number;
+  /** The first dot's alpha, and the share of it the last dot loses. */
+  readonly coastAlpha: number;
+  readonly dotFade: number;
+  /** Dots drawn at most. */
+  readonly maxDots: number;
+  /** px, the ring where the line meets ground, the cross where it meets a star, their line width. */
+  readonly endRingPx: number;
+  readonly endCrossPx: number;
+  readonly endLinePx: number;
+  /** The ghost ring's alpha: a moving body where it will be when the line meets it. */
+  readonly ghostAlpha: number;
+
+  // The trail.
+  /** px, the trail's width at its oldest and how much it grows to the lander. */
+  readonly trailMinPx: number;
+  readonly trailSpanPx: number;
+  readonly trailAlpha: number;
+  /** The trail's width is held at its size for this zoom and below, so it is not a smear far out. */
+  readonly trailZoomFloor: number;
 }
 
 /**
@@ -112,4 +160,164 @@ export const RENDER: RenderNumbers = frozenCopy<RenderNumbers>({
   padGlowU: 7,
   padGlowAlpha: 0.6,
   fitPadPx: 24,
+  // OPEN: the lander's look, a placeholder until step 8: a chalk hull, two legs, a bell.
+  landerOutlinePx: 1.5,
+  landerLegU: 1.4,
+  bellTopU: 3.5,
+  bellBottomU: 7.5,
+  bellTopHalfU: 1.6,
+  bellBottomHalfU: 3,
+  flameU: 16,
+  flameHalfU: 2.6,
+  flameFlicker: 0.2,
+  fuelArcGapU: 1.6,
+  fuelArcU: 1.3,
+  fuelTrackAlpha: 0.22,
+  landerMinPx: 10,
+  dotSpacingPx: 11,
+  dotRadiusPx: 1.7,
+  coastAlpha: 0.75,
+  dotFade: 0.6,
+  maxDots: 400,
+  endRingPx: 7,
+  endCrossPx: 5,
+  endLinePx: 1.6,
+  ghostAlpha: 0.35,
+  trailMinPx: 0.6,
+  trailSpanPx: 1.8,
+  trailAlpha: 0.45,
+  trailZoomFloor: 0.2,
+});
+
+/**
+ * Numbers the game layer reads (src/game): input, the camera, the HUD's timings and reserves, the
+ * trail and the drawn-only wreck. The simulation never reads them.
+ */
+export interface Feel {
+  readonly camera: {
+    /** Per s: the position's ease, and the zoom's in log space. */
+    readonly posRate: number;
+    readonly zoomRate: number;
+    /** px per u, the zoom's bounds. */
+    readonly zoomMin: number;
+    readonly zoomMax: number;
+    /** px kept clear inside the free area (the screen less the HUD's reserves). */
+    readonly edgePadPx: number;
+    /** u of margin round the planet the lander stands on, landed. */
+    readonly padPlanetU: number;
+    /** u round the lander in flight. */
+    readonly flyLanderU: number;
+    /** u: the coast line counts only this far from the lander, every `coastEvery`th point. */
+    readonly coastNearU: number;
+    readonly coastEvery: number;
+    /** u round each coast point that counts. */
+    readonly coastPadU: number;
+    /** u: under this height the nearest planet joins the box in flight, with this margin. */
+    readonly nearBodyHeightU: number;
+    readonly nearBodyPadU: number;
+    /** u: the descent view starts under this height while closing on the ground. */
+    readonly descentStartU: number;
+    /** u/s: closing faster than this starts the descent view, opening faster than leaveVn ends it. */
+    readonly descentEnterVn: number;
+    readonly descentLeaveVn: number;
+    /** u: the close view holds for the last `closeHeightU`, with `closeBoxU` round the lander. */
+    readonly closeHeightU: number;
+    readonly closeBoxU: number;
+    /** s a wreck's view holds before it eases to the checkpoint. */
+    readonly wreckHoldSeconds: number;
+    /** px the lander is kept inside the free area's edge whatever the zoom. */
+    readonly keepLanderPadPx: number;
+    /** The manual zoom's bounds (wheel and the Tuning panel's slider). */
+    readonly manualMin: number;
+    readonly manualMax: number;
+    /** ln(zoom) per px of wheel, and px in one wheel line (deltaMode 1). */
+    readonly wheelPerPx: number;
+    readonly wheelLinePx: number;
+  };
+  readonly hud: {
+    /** u: the descent panel shows within this height of ground. */
+    readonly descentHeight: number;
+    /** s a landing's toast shows. A wreck's shows until the respawn. */
+    readonly toastSeconds: number;
+    /** px the HUD keeps at the top and the bottom of the screen; the camera fits the rest. */
+    readonly topReservePx: number;
+    readonly bottomReservePx: number;
+    /** Fuel shares below this show as low. */
+    readonly fuelLowFrac: number;
+  };
+  readonly trail: {
+    /** Samples kept, and ticks between samples. */
+    readonly capacity: number;
+    readonly everyTicks: number;
+  };
+  readonly wreck: {
+    /** Pieces flung from a wreck, and the seed their spread is drawn from. */
+    readonly pieces: number;
+    readonly seed: number;
+    /** u/s a piece is flung at most, on top of the share of the lander's velocity it keeps. */
+    readonly flingSpeed: number;
+    readonly carry: number;
+    /** rad/s a piece spins at most. */
+    readonly spin: number;
+    /** s the pieces are drawn, and the last share of it over which they fade. */
+    readonly seconds: number;
+    readonly fadeFrac: number;
+    /** The share of a piece's speed it keeps when it hits the ground. */
+    readonly bounce: number;
+    /** u, a piece's radius at size 1: it is drawn and meets the ground at this. */
+    readonly pieceU: number;
+    /** Sizes, as multiples of pieceU: the smallest and how much more at most. */
+    readonly sizeMin: number;
+    readonly sizeSpan: number;
+  };
+}
+
+// OPEN: every camera, HUD, trail and wreck number is a first guess, to be judged by play.
+export const FEEL: Feel = frozenCopy<Feel>({
+  camera: {
+    posRate: 5,
+    zoomRate: 3.2,
+    zoomMin: 0.05,
+    zoomMax: 12,
+    edgePadPx: 16,
+    padPlanetU: 50,
+    flyLanderU: 140,
+    coastNearU: 260,
+    coastEvery: 4,
+    coastPadU: 30,
+    nearBodyHeightU: 250,
+    nearBodyPadU: 30,
+    descentStartU: 150,
+    descentEnterVn: 3,
+    descentLeaveVn: 8,
+    closeHeightU: 40,
+    closeBoxU: 55,
+    wreckHoldSeconds: 0.6,
+    keepLanderPadPx: 48,
+    manualMin: 0.3,
+    manualMax: 4,
+    wheelPerPx: 0.0015,
+    wheelLinePx: 16,
+  },
+  hud: {
+    descentHeight: 250,
+    toastSeconds: 2.5,
+    topReservePx: 48,
+    bottomReservePx: 116,
+    fuelLowFrac: 0.2,
+  },
+  trail: { capacity: 360, everyTicks: 4 },
+  wreck: {
+    pieces: 7,
+    seed: 0x5eed,
+    flingSpeed: 45,
+    carry: 0.35,
+    spin: 9,
+    seconds: 1.6,
+    fadeFrac: 0.35,
+    bounce: 0.3,
+    pieceU: 1.6,
+    sizeMin: 0.7,
+    sizeSpan: 0.9,
+  },
 });

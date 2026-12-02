@@ -1,18 +1,22 @@
-import { bodiesAt, createBodies } from '../core/bodies';
-import { CONFIG, DEFAULT_TUNING } from '../core/config';
-import { LOOP } from '../core/feel';
+import { CONFIG } from '../core/config';
+import { FEEL, LOOP } from '../core/feel';
 import { createFrameClock, resetClock } from '../game/clock';
+import { setViewport } from '../game/game';
 import { createRenderer } from '../render/renderer';
 import type { Renderer } from '../render/renderer';
+import { mountHud } from '../ui/hud';
+import type { Hud } from '../ui/hud';
+import { pushSignals } from '../ui/hudSignals';
+import { HUD_KEYS } from '../game/hudModel';
+import { t } from '../ui/strings';
+import { devSnapshot } from './devStore';
+import { createFrameRunner, readViewport } from './frame';
+import { createHost } from './host';
+import type { Host } from './host';
+import { attachInput } from './inputAdapter';
+import type { InputAdapter } from './inputAdapter';
 import { startLoop } from './loop';
 import type { LoopHandle } from './loop';
-import { compileSystemById, HOME_SYSTEM_ID } from './systems';
-
-/**
- * The words the boot error starts with. It moves to ui/strings.ts, with every other word the
- * player reads, when the HUD arrives.
- */
-const BOOT_ERROR = 'Galaxy Lander could not start.';
 
 function requireElement(id: string): HTMLElement {
   const element = document.getElementById(id);
@@ -26,48 +30,68 @@ function requireElement(id: string): HTMLElement {
 interface Built {
   renderer: Renderer | null;
   loop: LoopHandle | null;
+  hud: Hud | null;
+  input: InputAdapter | null;
   /** Set once the page has been taken down: a frame already running stops where it is. */
   down: boolean;
 }
 
 /**
- * Boots step 1's smoke: the renderer, the home system compiled and validated, and the frame loop
- * that runs the world's clock and draws the bodies where their rails have them. Then the test hook
- * where the build has one, and the listeners for resize and visibility. The lander, its input and
- * the HUD come with the next builders, who replace this wiring.
+ * Boots step 1: the home system compiled and validated, a game with the lander on its home pad,
+ * the renderer, the DOM HUD, the keys, and the frame loop that runs the game's clock and draws it.
+ * Then the test hook where the build has one, and the listeners for resize and visibility.
  */
 async function boot(built: Built): Promise<void> {
   const win = window;
-  const stage = requireElement('stage');
+  const stageEl = requireElement('stage');
+  const hudEl = requireElement('hud');
   // Before the renderer, so a system that does not load shows its error on a page with no canvas.
-  const system = compileSystemById(HOME_SYSTEM_ID);
-  const renderer = await createRenderer(stage);
+  const host: Host = createHost(readViewport(stageEl, hudEl, FEEL));
+  const renderer = await createRenderer(stageEl);
   built.renderer = renderer;
-  renderer.loadSystem(system);
+  renderer.loadSystem(host.system);
 
-  const tuning = DEFAULT_TUNING;
-  const bodies = createBodies(system);
-  const clock = createFrameClock(CONFIG.sim.h, LOOP.maxSteps, LOOP.maxFrameSeconds);
-  let tick = 0;
+  const input = attachInput(stageEl, win);
+  built.input = input;
   let drawn = false;
-  const frame = { bodies, tick: 0 };
 
-  const draw = (): void => {
+  // The frames are made before the HUD, whose actions push onto their queue.
+  const frames = createFrameRunner({
+    host,
+    input,
+    draw: (alpha) => draw(alpha),
+    down: () => built.down,
+  });
+  const hud = mountHud(
+    hudEl,
+    {
+      send: (cmd) => frames.push(cmd),
+      devSnapshot: () => devSnapshot(host.game),
+    },
+    host.game.hud,
+  );
+  built.hud = hud;
+
+  const draw = (alpha: number): void => {
     if (built.down) return;
-    bodiesAt(system, tuning, tick, bodies);
-    frame.tick = tick;
-    renderer.draw(frame);
+    const g = host.game;
+    renderer.draw(g, alpha);
+    pushSignals(hud.hud, g.hud, HUD_KEYS);
+    hud.devVersion.value = g.devVersion;
     drawn = true;
   };
 
-  draw();
+  const resize = (): void => {
+    setViewport(host.game, readViewport(stageEl, hudEl, FEEL));
+    draw(0);
+  };
+
+  const clock = createFrameClock(CONFIG.sim.h, LOOP.maxSteps, LOOP.maxFrameSeconds);
+  resize();
   built.loop = startLoop(
     clock,
     () => false,
-    (ticks) => {
-      tick += ticks;
-      draw();
-    },
+    (ticks, alpha) => frames.run(ticks, alpha, true),
   );
 
   // On the dev server and in --mode e2e builds only. A normal production build folds the
@@ -75,28 +99,36 @@ async function boot(built: Built): Promise<void> {
   if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
     void import('./testHook')
       .then((m) =>
-        m.installTestHook(win, () => ({
-          ready: drawn,
-          systemId: system.id,
-          bodyCount: system.bodies.length,
-        })),
+        m.installTestHook(
+          win,
+          m.createTestHook({
+            game: () => host.game,
+            frames,
+            loop: () => built.loop,
+            renderer,
+            ready: () => drawn,
+            devOpen: () => hud.devOpen.value,
+          }),
+        ),
       )
       .catch((error: unknown) => showBootError(built, error));
   }
 
   // A renderer resize clears the drawing buffer, so the new layout is drawn at once.
-  renderer.stage.onResize(() => draw());
+  renderer.stage.onResize(() => resize());
   // The clock is reset on return, so the world neither bursts nor runs on while the page is away.
   win.document.addEventListener('visibilitychange', () => {
     if (win.document.visibilityState !== 'hidden') resetClock(clock, win.performance.now());
   });
 }
 
-/** Takes down what boot built: the loop, then the renderer. Once only. */
+/** Takes down what boot built: the loop, the input, the HUD, then the renderer. Once only. */
 function takeDown(built: Built): void {
   if (built.down) return;
   built.down = true;
   built.loop?.stop();
+  built.input?.destroy();
+  built.hud?.destroy();
   built.renderer?.destroy();
 }
 
@@ -110,10 +142,10 @@ function showBootError(built: Built, error: unknown): void {
   const hud = document.getElementById('hud') ?? document.body;
   const text = document.createElement('p');
   text.className = 'boot-error';
-  text.textContent = `${BOOT_ERROR} ${message}`;
+  text.textContent = `${t('error.boot')} ${message}`;
   hud.replaceChildren(text);
   console.error(error);
 }
 
-const built: Built = { renderer: null, loop: null, down: false };
+const built: Built = { renderer: null, loop: null, hud: null, input: null, down: false };
 boot(built).catch((error: unknown) => showBootError(built, error));

@@ -258,6 +258,7 @@ export interface Config {
     readonly turn: number;
     readonly fuel: number;
     readonly preview: number;
+    readonly limits: number;
   };
 }
 
@@ -400,7 +401,7 @@ export const CONFIG: Config = frozenCopy<Config>({
     // OPEN: how fast a pad's body may swing along its rail before the validator warns.
     padRailAccel: 20,
   },
-  dev: { gravity: 1, thrust: 1, turn: 1, fuel: 1, preview: 1 },
+  dev: { gravity: 1, thrust: 1, turn: 1, fuel: 1, preview: 1, limits: 1 },
 });
 
 /**
@@ -451,12 +452,14 @@ export interface DevTuning {
   readonly turn: number;
   readonly fuel: number;
   readonly preview: number;
+  /** Scales every solid surface's `vn`, `vt` and `tilt` limit alike (not spin, not slope). */
+  readonly limits: number;
 }
 
 /** The dev tuning a config asks for when nobody has touched the Tuning panel. */
 function defaultDev(config: Config): DevTuning {
-  const { gravity, thrust, turn, fuel, preview } = config.dev;
-  return Object.freeze({ gravity, thrust, turn, fuel, preview });
+  const { gravity, thrust, turn, fuel, preview, limits } = config.dev;
+  return Object.freeze({ gravity, thrust, turn, fuel, preview, limits });
 }
 
 /** Every multiplier 1. */
@@ -553,18 +556,20 @@ function discs(config: Config): { min: number; max: number; reach: number } {
 }
 
 /**
- * The guarantees the contact code is built on (docs/03, "Why it cannot tunnel"), lifted from
- * Planet Golf with the smallest of the lander's discs (the foot) in place of the ball. Each
- * comparison is written so that a NaN fails it.
+ * The guarantees the contact code is built on (docs/03, "Why it cannot tunnel", written out in
+ * full at the top of landing.ts), lifted from Planet Golf with the smallest of the lander's discs
+ * (the foot) in place of the ball. Each comparison is written so that a NaN fails it.
  *
- * OPEN: these are the world half's reading of the proof. The step and the landing rule own them
- * and will check them again against the step as built: the turn's sweep at the reach is counted
- * inside `maxTravel` by the step's choice of sub-moves, and a foot that skims solid ground keeps
- * its speed along it, so the corner bound takes a bounce of at least 1.
+ * Checked against the step as built: the step counts the turn's sweep at the reach inside
+ * `maxTravel` when it chooses its pieces, a foot that skims solid ground keeps its speed along it
+ * (so the bounce in rules 1 and 2 is at least 1), and a push out moves every disc by the
+ * penetration of the one pushed, which rule 2's margin covers. Rule 9 is the turn's share of the
+ * most a step can be split into; the validator's `speed-bound` rule holds the speed's share to
+ * `1 / speedMargin` of it.
  */
 function checkInvariants(config: Config, dev: DevTuning): void {
   const { sim, contact, limits, landing, lander, pad, journey } = config;
-  const { min } = discs(config);
+  const { min, reach } = discs(config);
   const bounce = Math.max(1, landing.rubberBounce);
   const maxTravel = contact.maxTravelFrac * min;
 
@@ -622,10 +627,25 @@ function checkInvariants(config: Config, dev: DevTuning): void {
       dev.turn > 0 &&
       dev.turn <= max &&
       dev.preview > 0 &&
-      dev.preview <= max,
+      dev.preview <= max &&
+      dev.limits > 0 &&
+      dev.limits <= max,
     6,
-    'dev gravity and fuel must be within 0..limits.devMax, and dev thrust, turn and preview ' +
-      'above 0 and at most limits.devMax',
+    'dev gravity and fuel must be within 0..limits.devMax, and dev thrust, turn, preview and ' +
+      'limits above 0 and at most limits.devMax',
+  );
+  // The turn's sweep at the reach in one tick, with the dev multiplier, must fit in what the
+  // speed bound leaves of the most a step can be split into. The validator holds a lander's
+  // travel at its system's speed bound to 1 / speedMargin of it, so the two together never need
+  // more pieces than sim.maxSubMoves (landing.ts, rule 4).
+  const sweep = lander.turnRate * DEG * dev.turn * reach * sim.h;
+  const budget = sim.maxSubMoves * maxTravel;
+  invariant(
+    sweep <= budget * (1 - 1 / config.validate.speedMargin),
+    9,
+    "the turn's sweep at the lander's reach in one tick must fit in what the speed bound " +
+      'leaves of sim.maxSubMoves pieces of maxTravel (lander.turnRate, dev.turn, ' +
+      'validate.speedMargin, sim.maxSubMoves, contact.maxTravelFrac)',
   );
 }
 
@@ -652,9 +672,9 @@ export function resolveTuning(
     const key = SURFACE_KEYS[id];
     if (key === 'water' || key === 'lava') continue;
     const row = landing[key];
-    landVn[id] = row.vn;
-    landVt[id] = row.vt;
-    landTilt[id] = row.tilt * DEG;
+    landVn[id] = row.vn * dev.limits;
+    landVt[id] = row.vt * dev.limits;
+    landTilt[id] = row.tilt * DEG * dev.limits;
     landSpin[id] = row.spin * DEG;
   }
 

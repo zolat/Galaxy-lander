@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BodyKind,
   EventKind,
+  Fail,
   Flag,
+  isWrecked,
+  Status,
   Surface,
   SURFACE_COUNT,
   SURFACE_KEYS,
@@ -32,13 +35,48 @@ describe('core types', () => {
     expect(bits.reduce((mask, bit) => mask | bit, 0)).toBe(255);
   });
 
-  it('keeps the remaining ids as Planet Golf numbers them', () => {
+  it('keeps the body kinds as Planet Golf numbers them', () => {
     expect(BodyKind).toEqual({ planet: 0, sun: 1, blackhole: 2, anchor: 3 });
-    expect(EventKind).toEqual({ impact: 1, warp: 2 });
+  });
+
+  it('numbers the statuses, failures and events of the lander as the step 1 contract does', () => {
+    expect(Status).toEqual({
+      flying: 0,
+      landed: 1,
+      crashed: 2,
+      water: 3,
+      lava: 4,
+      sun: 5,
+      blackhole: 6,
+    });
+    expect(Fail).toEqual({
+      none: 0,
+      tooFast: 1,
+      sideways: 2,
+      tilted: 3,
+      spinning: 4,
+      steep: 5,
+      hull: 6,
+    });
+    expect(EventKind).toEqual({ warp: 1, liftoff: 2, landed: 3, wrecked: 4, bounce: 5, banked: 6 });
+  });
+
+  it('counts every status from crashed up as a wreck', () => {
+    expect(isWrecked(Status.flying)).toBe(false);
+    expect(isWrecked(Status.landed)).toBe(false);
+    for (const status of [
+      Status.crashed,
+      Status.water,
+      Status.lava,
+      Status.sun,
+      Status.blackhole,
+    ]) {
+      expect(isWrecked(status)).toBe(true);
+    }
   });
 
   it('freezes every table', () => {
-    for (const table of [Surface, BodyKind, Flag, EventKind, SURFACE_KEYS]) {
+    for (const table of [Surface, BodyKind, Flag, EventKind, Status, Fail, SURFACE_KEYS]) {
       expect(Object.isFrozen(table)).toBe(true);
     }
   });

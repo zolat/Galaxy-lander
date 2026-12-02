@@ -1,11 +1,12 @@
 /**
- * The step's event buffer. The simulation reports impacts and warps by filling records that were
- * allocated once, so a step allocates nothing however much happens in it. Whoever runs the step
+ * The step's event buffer. The simulation reports warps, lift-offs, landings, wrecks, bounces and
+ * banked distance by filling records that were allocated once, so a step allocates nothing
+ * however much happens in it. Whoever runs the step
  * owns the buffer: one step's events are `items[0 .. count - 1]`, and they must be read before
  * the next step, which starts from an empty buffer.
  */
 import { CONFIG } from './config';
-import { EventKind, Surface } from './types';
+import { EventKind, Fail, Surface } from './types';
 import type { EventBuffer, EventKindId, SimEvent } from './types';
 
 /**
@@ -20,14 +21,22 @@ export function createEvents(capacity: number = CONFIG.events.capacity): EventBu
   for (let i = 0; i < capacity; i++) {
     // Every record is built with the same fields in the same order, so they all share one shape.
     items.push({
-      kind: EventKind.impact,
+      kind: EventKind.warp,
       x: 0,
       y: 0,
       nx: 0,
       ny: 0,
-      speed: 0,
-      surface: Surface.rock,
       body: -1,
+      surface: Surface.rock,
+      pad: -1,
+      vn: 0,
+      vt: 0,
+      tilt: 0,
+      spin: 0,
+      slope: 0,
+      fail: Fail.none,
+      perfect: false,
+      value: 0,
       x2: 0,
       y2: 0,
       gate: -1,
@@ -44,8 +53,8 @@ export function clearEvents(buf: EventBuffer): void {
 
 /**
  * Claims the next record for an event of `kind`, or returns null and counts a drop when the
- * buffer is full. Every other field comes back at its neutral value (0, or -1 for `body` and
- * `gate`), so a reused record carries nothing over from an earlier step and the caller writes
+ * buffer is full. Every other field comes back at its neutral value (0, -1 for `body`, `pad`
+ * and `gate`, `Fail.none`, false), so a reused record carries nothing over from an earlier step and the caller writes
  * only the fields of its kind.
  */
 export function nextEvent(buf: EventBuffer, kind: EventKindId): SimEvent | null {
@@ -60,9 +69,17 @@ export function nextEvent(buf: EventBuffer, kind: EventKindId): SimEvent | null 
   event.y = 0;
   event.nx = 0;
   event.ny = 0;
-  event.speed = 0;
-  event.surface = Surface.rock;
   event.body = -1;
+  event.surface = Surface.rock;
+  event.pad = -1;
+  event.vn = 0;
+  event.vt = 0;
+  event.tilt = 0;
+  event.spin = 0;
+  event.slope = 0;
+  event.fail = Fail.none;
+  event.perfect = false;
+  event.value = 0;
   event.x2 = 0;
   event.y2 = 0;
   event.gate = -1;

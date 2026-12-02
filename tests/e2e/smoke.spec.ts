@@ -99,9 +99,16 @@ test('the test hook says the home system is drawn @hook', async ({ page }) => {
     .toBe(true);
   const hook = await page.evaluate(() => {
     const read = (window as HookWindow).__GL_TEST__;
-    return read === undefined ? null : { ...read };
+    return read === undefined
+      ? null
+      : { ready: read.ready, systemId: read.systemId, bodyCount: read.bodyCount };
   });
   expect(hook).toEqual({ ready: true, systemId: 'home', bodyCount: 1 });
+  // The lander stands on the home pad, landed, with a full tank.
+  const state = await page.evaluate(() => (window as HookWindow).__GL_TEST__?.state() ?? null);
+  expect(state?.state).toBe('landed');
+  expect(state?.lander.pad).toBe(0);
+  expect(state?.lander.fuel).toBe(state?.tuning.fuelUnits);
 });
 
 test('the files that ship have no test hook', async ({ page }) => {
