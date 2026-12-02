@@ -163,16 +163,16 @@ export const RENDER: RenderNumbers = frozenCopy<RenderNumbers>({
   // OPEN: the lander's look, a placeholder until step 8: a chalk hull, two legs, a bell.
   landerOutlinePx: 1.5,
   landerLegU: 1.4,
-  bellTopU: 3.5,
-  bellBottomU: 7.5,
+  bellTopU: 4,
+  bellBottomU: 8.4,
   bellTopHalfU: 1.6,
-  bellBottomHalfU: 3,
+  bellBottomHalfU: 3.2,
   flameU: 16,
   flameHalfU: 2.6,
   flameFlicker: 0.2,
-  fuelArcGapU: 1.6,
-  fuelArcU: 1.3,
-  fuelTrackAlpha: 0.22,
+  fuelArcGapU: 1.4,
+  fuelArcU: 0.8,
+  fuelTrackAlpha: 0.15,
   landerMinPx: 10,
   dotSpacingPx: 11,
   dotRadiusPx: 1.7,
@@ -242,6 +242,13 @@ export interface Feel {
     /** px the HUD keeps at the top and the bottom of the screen; the camera fits the rest. */
     readonly topReservePx: number;
     readonly bottomReservePx: number;
+    /**
+     * Screens shorter than this get the compact HUD (ui/styles.ts, one row at the bottom) and its
+     * smaller reserves. tests/ui/styles.test.ts holds the number equal to the stylesheet's.
+     */
+    readonly compactBelowPx: number;
+    readonly compactTopReservePx: number;
+    readonly compactBottomReservePx: number;
     /** Fuel shares below this show as low. */
     readonly fuelLowFrac: number;
   };
@@ -279,8 +286,8 @@ export const FEEL: Feel = frozenCopy<Feel>({
     zoomRate: 3.2,
     zoomMin: 0.05,
     zoomMax: 12,
-    edgePadPx: 16,
-    padPlanetU: 50,
+    edgePadPx: 12,
+    padPlanetU: 30,
     flyLanderU: 140,
     coastNearU: 260,
     coastEvery: 4,
@@ -304,6 +311,9 @@ export const FEEL: Feel = frozenCopy<Feel>({
     toastSeconds: 2.5,
     topReservePx: 48,
     bottomReservePx: 116,
+    compactBelowPx: 520,
+    compactTopReservePx: 36,
+    compactBottomReservePx: 64,
     fuelLowFrac: 0.2,
   },
   trail: { capacity: 360, everyTicks: 4 },

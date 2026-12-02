@@ -106,7 +106,13 @@ export const DESCENT_CSS = `
 .hud-cell.is-ok .hud-cell-value, .hud-cell.is-ok .hud-cell-limit { color: var(--turf); }
 .hud-cell.is-over { border-color: var(--flag); }
 .hud-cell.is-over .hud-cell-value, .hud-cell.is-over .hud-cell-limit { color: var(--flag); }
-@media (min-width: 600px) {
+@media (max-height: 519.98px) {
+  .hud-descent { width: min(52vw, 340px); gap: 4px; }
+  .hud-descent.is-off { display: none; }
+  .hud-cell { padding: 2px 3px 3px; }
+  .hud-cell-value { font-size: 14px; }
+}
+@media (min-width: 600px) and (min-height: 520px) {
   .hud-cell-value { font-size: 20px; }
   .hud-cell-limit { font-size: 9.5px; }
 }

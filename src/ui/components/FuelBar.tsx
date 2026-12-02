@@ -71,6 +71,10 @@ export const FUEL_CSS = `
   background: repeating-linear-gradient(90deg, var(--fuel) 0 9px, #e9a92a 9px 11px);
   transform-origin: left;
 }
+@media (max-height: 519.98px) {
+  .hud-fuel { width: min(30vw, 220px); padding-bottom: 6px; }
+  .hud-fuel-label { min-width: 0; }
+}
 .hud-fuel.is-low .hud-fuel-label { color: var(--fuel); }
 .hud-fuel.is-empty .hud-fuel-label { color: var(--flag); }
 `;

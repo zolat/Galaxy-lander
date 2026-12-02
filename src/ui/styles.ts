@@ -8,6 +8,12 @@
 
 /** From this width the text gets a little larger. */
 export const WIDE_FROM_PX = 600;
+/**
+ * Screens shorter than this get the compact HUD: the bottom in one row. It is
+ * FEEL.hud.compactBelowPx, below which readViewport keeps the compact reserves
+ * (tests/ui/styles.test.ts holds the two equal).
+ */
+export const COMPACT_BELOW_PX = 520;
 
 /**
  * The palette, the same numbers as render/theme.ts THEME (tests/ui/styles.test.ts holds them
@@ -119,6 +125,12 @@ ${VARS}
   to { opacity: 1; transform: none; }
 }
 
+@media (max-height: ${COMPACT_BELOW_PX - 0.02}px) {
+  .hud-top { padding-top: 8px; }
+  .hud-bottom { flex-direction: row; justify-content: center; align-items: flex-end; gap: 10px; padding-bottom: 8px; }
+  .hud-hint { padding: 5px 10px; line-height: 1.35; max-width: 24em; }
+  .hud-toast-host { top: 16%; }
+}
 @media (min-width: ${WIDE_FROM_PX}px) {
   #hud { font-size: 13px; }
   .hud-hint { font-size: 12px; }

@@ -27,6 +27,7 @@ export async function openGame(page: Page): Promise<void> {
 /** Saves a screenshot of the page into the test's output folder and attaches it. */
 export async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   const path = info.outputPath(`${name}.png`);
-  await page.screenshot({ path });
+  // Animations finished, so a toast is caught at full strength and a picture repeats.
+  await page.screenshot({ path, animations: 'disabled' });
   await info.attach(name, { path, contentType: 'image/png' });
 }

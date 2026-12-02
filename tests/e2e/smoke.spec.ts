@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import type { TestHook } from '../../src/app/testHook';
 import { LOOKS, THEME } from '../../src/render/theme';
 import { expect, test } from './helpers/console';
+import { shot } from './helpers/game';
 import { decodePng, type Picture } from './helpers/png';
 
 /**
@@ -50,7 +51,7 @@ async function waitForCanvas(page: Page): Promise<void> {
     .toEqual({ x: 0, y: 0, width: viewport.width, height: viewport.height });
 }
 
-test('the game page draws the home system on a full-screen stage', async ({ page }) => {
+test('the game page draws the home system on a full-screen stage', async ({ page }, info) => {
   test.setTimeout(120_000);
   const response = await page.goto('/');
   await expect(page).toHaveTitle('Galaxy Lander');
@@ -86,6 +87,7 @@ test('the game page draws the home system on a full-screen stage', async ({ page
   // The sky is there too: the page is not all planet.
   expect(share(picture, LOOKS.terra.crust)).toBeLessThan(0.8);
   expect(THEME.space).not.toBe(LOOKS.terra.crust);
+  await shot(page, info, 'home');
 });
 
 test('the test hook says the home system is drawn @hook', async ({ page }) => {

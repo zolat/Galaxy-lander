@@ -174,7 +174,7 @@ export const DEV_PANEL_CSS = `
   overflow-y: auto;
   touch-action: pan-y;
   overscroll-behavior: contain;
-  background: rgba(16, 9, 32, 0.94);
+  background: rgb(16, 9, 32);
   border-left: 1.5px solid var(--line);
   font-size: 11px;
 }

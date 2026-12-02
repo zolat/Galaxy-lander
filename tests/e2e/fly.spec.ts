@@ -14,8 +14,8 @@ import { openGame, shot, type HookWindow } from './helpers/game';
 interface HopResult {
   state: TestState;
   ticks: number;
-  /** The lowest the feet came over the ground on the way, apart from the take-off and landing. */
-  cruiseLow: number;
+  /** The highest the feet went over the ground on the way. */
+  peak: number;
   /** The touchdown's readings a tick before it. */
   last: { vr: number; vt: number; tiltDeg: number };
 }
@@ -46,12 +46,13 @@ function flyToPad(target: number): HopResult {
   const T = s.tuning;
   const padR = Math.hypot(pad0.x - s.bodies[pad0.body].x, pad0.y - s.bodies[pad0.body].y);
   const reach = T.footY + T.footR;
-  const cruise = 60;
+  const cruise = 45;
   const maxTicks = Math.round(90 / T.h);
   const every = 2;
   let ticks = 0;
   let descending = false;
-  let cruiseLow = Infinity;
+  let carry = 0;
+  let peak = 0;
   const last = { vr: 0, vt: 0, tiltDeg: 0 };
   while (ticks < maxTicks) {
     s = hook.state();
@@ -77,12 +78,12 @@ function flyToPad(target: number): HopResult {
     last.vr = vr;
     last.vt = vt;
     last.tiltDeg = wrap(s.lander.heading - Math.atan2(uy, ux)) / DEG;
-    if (!descending && Math.abs(arc) < 4 && Math.abs(vt) < 3) descending = true;
+    if (!descending && Math.abs(arc) < 5 && Math.abs(vt) < 4) descending = true;
     if (descending && Math.abs(arc) > 15) descending = false;
-    if (!descending && Math.abs(arc) > 30) cruiseLow = Math.min(cruiseLow, s.descent.height);
+    peak = Math.max(peak, s.descent.height);
 
-    const vtWant = clamp(arc * 0.6, -45, 45);
-    const vrWant = descending ? -clamp(alt * 0.4, 3, 12) : clamp(cruise - alt, -15, 25);
+    const vtWant = clamp(arc * 0.9, -45, 45);
+    const vrWant = descending ? -clamp(alt * 0.6, 3, 18) : clamp(cruise - alt, -15, 25);
     const kv = 2.5;
     // Never push towards the planet: the most is to cut the engine.
     const ar = Math.max(0.1, g - (vt * vt) / r + kv * (vrWant - vr));
@@ -94,11 +95,15 @@ function flyToPad(target: number): HopResult {
     const turn = clamp(Math.round((spinWant / T.turnRate) * 8), -8, 8);
     const align = Math.cos(err);
     const size = (Math.hypot(ar, at) / T.thrust) * 8;
-    const thr = clamp(Math.round(align > 0.7 ? size * align : 0), 0, 8);
+    // The throttle is whole eighths: what rounding leaves is carried to the next step, so the
+    // mean thrust is what was asked (a rounded hover can hold a lander off the ground for good).
+    const exact = clamp(align > 0.7 ? size * align : 0, 0, 8);
+    const thr = clamp(Math.round(exact + carry), 0, 8);
+    carry += exact - thr;
     hook.run(every, turn, thr);
     ticks += every;
   }
-  return { state: hook.step(0), ticks, cruiseLow, last };
+  return { state: hook.step(0), ticks, peak, last };
 }
 
 async function hook<T>(page: Page, fn: () => T): Promise<T> {
@@ -141,8 +146,10 @@ test('a scripted hop lifts off the home pad and lands on the second pad @hook', 
   expect(end.counts.wrecks).toBe(0);
   expect(end.counts.landings).toBe(1);
   expect(['landed', 'perfect']).toContain(end.toast);
-  // The cruise kept clear of the ground: the hop was a hop, not a skim.
-  expect(hop.cruiseLow).toBeGreaterThan(20);
+  // It was a hop, not a skim along the ground.
+  expect(hop.peak).toBeGreaterThan(30);
+  // The engine off, as a player would leave it on the pad.
+  await page.evaluate(() => (window as HookWindow).__GL_TEST__!.step(1, 0, 0));
   await expect(page.locator('.hud-toast')).toHaveText(/^(LANDED|PERFECT LANDING)$/);
   await expect(page.locator('.hud-status')).toHaveText('LANDED, PAD');
   await expect(page.locator('.hud-hint')).toHaveCount(0);

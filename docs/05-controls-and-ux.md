@@ -35,9 +35,12 @@ Either way: touch sizes are config per kind of input, a left-handed setting mirr
 
 A lander game is played off its readouts, so they are the centre of the HUD and are drawn at the lander as well as in the corner.
 
-- **The descent panel** (step 1): height above the ground under the lander, speed into it, speed along it, tilt against the ground below. Each turns mint inside its limit for the surface below. It shows when the lander is within `feel.hud.descentHeight` (first guess 250 u) of ground.
+- **The descent panel** (step 1): height above the ground under the lander, speed into it (SINK), speed along it (DRIFT), tilt against the ground below. Each but the height turns mint inside its limit for the surface below and coral outside it, with its limit and OK or OVER beside it, so the colour is never alone. It shows in flight when the lander is within `FEEL.hud.descentHeight` (first guess 250 u) of ground, and keeps its place on screen while hidden. Speeds under 10 show one decimal.
 - **Fuel** (step 1): an arc round the hull and a bar in the HUD. The flame's length is the throttle.
-- **The status chip** (step 1): LANDED with the surface, or SUBORBITAL, IN ORBIT, ESCAPING with the nearest body's name, or STRANDED.
+- **The status chip** (step 1): LANDED with the surface, or SUBORBITAL, IN ORBIT, ESCAPING with the name of the body the flight state is read against (the dominant body), or STRANDED (step 2). No chip while wrecked: the toast says what happened.
+- **The toast** (step 1): LANDED or PERFECT LANDING in mint for two and a half seconds, or a wreck's reason in coral until the respawn, with the measure and its limit: TOO FAST, SIDEWAYS, TILTED, SPINNING, TOO STEEP, HULL STRUCK THE GROUND, or the hazard (splashdown, lava, a star, a black hole).
+- **The key hint** (step 1): one line at the bottom from load until the first lift-off or wreck.
+- **The HUD's layout** (step 1): the chip at the top left, the toast a quarter of the way down, the hint, the descent panel and the fuel bar at the bottom. The camera fits the screen less a reserve at the top and the bottom (`FEEL.hud`). A screen shorter than 520 px (a phone on its side) has the compact HUD: the bottom in one row and smaller reserves.
 - **The coast line** (step 1, plain; step 2, with the readout): a dotted line of the real simulation from the lander to the first ground it meets with the engine off. Where it ends on a body that moves, a ghost ring marks the body where it will be then.
 - **The arrival readout** at the line's end (step 2): the speed into the ground, coloured mint when it is a landing by every measure, amber when one measure is within 25% of its limit, coral when it is a wreck, with the word for the first limit broken (TOO FAST, SIDEWAYS, TILTED, SPINNING, STEEP).
 - **Distance** (step 2): top of the screen. The best banked distance, and beside it the lander's distance from home now, lit when it is past the best. The game works in world units and the HUD shows a friendlier unit.
@@ -45,6 +48,10 @@ A lander game is played off its readouts, so they are the centre of the HUD and 
 - **The map** (step 4): every sector seen, bodies and pads found, the checkpoint, the furthest pad, home, and rings of distance.
 
 All text is DOM from `ui/strings.ts`. The canvas draws shapes only.
+
+### The Tuning panel (step 1)
+
+Backquote opens and closes it; Escape closes it while focus is inside. One slider each for the dev multipliers gravity, thrust, turn rate, fuel, the landing limits and the coast line's length, one for the camera's zoom, and Reset. It never pauses the world. In step 1 the values live in memory only.
 
 ## A hop from the player's side
 
@@ -63,11 +70,13 @@ Planet Golf's pure camera model (`game/camera.ts`), lifted: build a box of what 
 | On a pad | The pad's planet with margin |
 | Flying high | The lander with margin, the near part of the coast line, the nearest body if close |
 | Descending | The lander and the ground the coast line ends on, tightening as height falls, down to a close view for the last 40 u: the classic lander zoom |
-| Deep space | The lander and a wide margin, so a system coming up is seen in time |
-| Wrecked | Holds, then eases to the checkpoint pad |
+| Deep space (step 3) | The lander and a wide margin, so a system coming up is seen in time |
+| Wrecked | Holds (`FEEL.camera.wreckHoldSeconds`), then eases to the checkpoint pad's planet |
 
+- Step 1 as built: landed, the planet with 30 u of margin; flying, the lander with 140 u, the coast line's points within 260 u, and the nearest planet while under 250 u of it; descending, from 150 u while closing on the ground, a box round the lander of 140 u narrowing to 55 u at 40 u and the ground under it. The descent view has hysteresis (it starts closing faster than 3 u/s and ends opening faster than 8 u/s or above 190 u), so a lift-off opens the view and a hover does not pump it. Every number is in `FEEL.camera`.
+- The lander is always kept 48 px inside the free area, whatever the zoom. A respawn moves the camera at once.
 - Zoom eases in log space. Through a wormhole the camera moves with the lander at once.
-- Pinch, wheel and pan as in Planet Golf.
+- Wheel zoom in step 1 (a multiplier on the fitted zoom, also on the Tuning panel). Pinch and pan as in Planet Golf from step 2.
 - `// OPEN:` a turning camera that keeps the nearest body down (`feel.camera.followUp`, off, a switch on the Tuning panel). It suits the buttons scheme and fights the stick scheme, so it is judged with them.
 
 ## Menus and screens (step 4)
@@ -86,7 +95,7 @@ Every sheet works by keyboard and by touch, with Planet Golf's focus rules.
 
 ## Look
 
-Planet Golf's single dark theme and palette: deep plum space, warm chalk ink, coral for primary actions and danger, amber for fuel, mint for good states. Planets as cutaway cross-sections with a surface band in the terrain's colour. Pads are a bright flat band with end lights, and the checkpoint's lights are steady while the others pulse. The lander is drawn in code as a placeholder (a hull, two legs, a bell) until step 8. A star field in layers gives a sense of speed in the gaps between systems.
+Planet Golf's single dark theme and palette: deep plum space, warm chalk ink, coral for primary actions and danger, amber for fuel, mint for good states. Planets as cutaway cross-sections with a surface band in the terrain's colour. Pads are a bright flat band with end lights, and the checkpoint's lights are steady while the others pulse. The lander is drawn in code as a placeholder (a hull, two legs, a bell) until step 8. Its hull and feet are drawn as exactly the core's three discs, so what looks like touching is touching; a fuel arc runs round the hull, and the flame's flicker is a hash of the tick, so a screenshot repeats. A wreck's pieces are drawn only (`game/wreck.ts`) and fall under the system's gravity for 1.6 s. A star field in layers gives a sense of speed in the gaps between systems.
 
 ## Accessibility and comfort
 

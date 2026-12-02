@@ -109,9 +109,10 @@ Planet Golf's loop (`createFrameRunner`), carrying a lander:
 1. The clock (`game/clock.ts`) says how many ticks this frame runs: Planet Golf's fixed-step accumulator, at most 8 ticks a frame, backlog dropped. (In a room, step 6, the tick follows the shared clock instead.)
 2. Input samples go to the active controller, which writes the tick's packed input.
 3. Between ticks, from step 3: if the lander's sector has changed, `game/streaming.ts` rebuilds the world's active set from the sector cache, compiling any sector not yet seen.
-4. Each tick: `advance(world, events)` moves the bodies, steps the lander with the input and watches the journey. The session reacts to the step's events: lift-off, landed, wrecked, banked. Trail, camera and the drawn-only touchdown and wreck run one tick.
-5. Once a frame, after the ticks: the coast prediction through the core's own step, the flight readout, the scanner's markers, the HUD model.
-6. Render draws from a frame interpolated between the last two ticks, in coordinates relative to the camera's sector. The HUD model and the anchors are pushed into signals in one batch.
+4. Each tick: `advance(world, lander, journey, input, events)` moves the bodies, steps the lander with the input and watches the journey. The session reacts to the step's events: lift-off, landed, wrecked (banked from step 2). Trail, camera and the drawn-only wreck run one tick (the touchdown settle comes later). The test hook can give every tick's input in place of the controller's (`Command` `script`).
+5. Commands are applied at the frame start, before the ticks (R, the Tuning panel, the test hook). A change on the Tuning panel makes a new `Tuning` with `resolveTuning(CONFIG, dev)` and a new world with it, moved to the old world's tick with core's `seek` (rails do not depend on the tuning); the lander is kept, its fuel cut to a smaller tank, and the coast line's buffer made again for the preview length.
+6. Once a frame, after the ticks: the coast prediction through the core's own step (only while flying), the descent readout, the flight state, the scanner's markers (step 3), the HUD model.
+7. Render draws from a frame interpolated between the last two ticks, in coordinates relative to the camera's sector. The HUD model (and from step 2 the screen anchors) is pushed into signals in one batch.
 
 ## The session (`game/session.ts`)
 
@@ -119,7 +120,9 @@ Planet Golf's loop (`createFrameRunner`), carrying a lander:
 |---|---|---|
 | `landed` | The game loads on the checkpoint pad. A good touchdown. A respawn | Lift-off |
 | `flying` | Lift-off | A touchdown or a wreck |
-| `wrecked` | A crash, a hazard, a respawn press | The respawn delay, then `landed` on the checkpoint pad |
+| `wrecked` | A crash, a hazard | The respawn delay (`tuning.respawnTicks`), then `landed` on the checkpoint pad |
+
+R respawns at once from any state: the lander is put on the checkpoint pad and the session is `landed` on the same frame, with no delay (step 1). The session keeps the last wreck's reason (its status, the limit broken first, the measure and the limit) for the toast.
 
 `stranded` is a flag, as in Planet Golf. A sheet over the game pauses the world. There is no game over.
 

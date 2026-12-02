@@ -50,6 +50,11 @@ export interface FuzzOptions {
   readonly speedFloor: number;
   /** Air starts tried before a case gives up on finding clear space. */
   readonly tries: number;
+  /**
+   * Longest a flight still coming down at the end may coast on, engine off, to finish its orbit,
+   * s. One that comes all the way round without touching anything is in a true orbit.
+   */
+  readonly settleMax: number;
 }
 
 export const DEFAULT_FUZZ: FuzzOptions = Object.freeze({
@@ -63,6 +68,7 @@ export const DEFAULT_FUZZ: FuzzOptions = Object.freeze({
   speedShare: 1.5,
   speedFloor: 40,
   tries: 32,
+  settleMax: 3600,
 });
 
 /** One fuzz case: where it starts and the inputs it flies. */
@@ -93,6 +99,11 @@ export interface FuzzReport {
   recoveries: number;
   /** Flights faster than `validate.speedMargin` times the system's speed bound. */
   overspeed: number;
+  /**
+   * Flights that were still coming down at the end and were coasted on to finish their orbit.
+   * Their outcome is how that ended.
+   */
+  settled: number;
   /** The fastest flight's largest world-frame speed, and the system's speed bound, u/s. */
   maxSpeed: number;
   speedBound: number;
@@ -223,7 +234,9 @@ export function fuzzSystem(
   const world = createWorld(system, tuning);
   const lander = createLander();
   const result = createFlightResult();
+  const after = createFlightResult();
   const ticks = Math.round(options.seconds / tuning.h);
+  const none = new Int32Array(0);
   const bound = speedBound(system, config);
   const tooFast = config.validate.speedMargin * bound;
   const report: FuzzReport = {
@@ -232,6 +245,7 @@ export function fuzzSystem(
     outcomes: new Int32Array(OUTCOME_COUNT),
     recoveries: 0,
     overspeed: 0,
+    settled: 0,
     maxSpeed: 0,
     speedBound: bound,
     worst: [],
@@ -262,19 +276,37 @@ export function fuzzSystem(
       });
     }
     runFlight(world, lander, journey, fuzzed.inputs, ticks, result);
+    let outcome = result.outcome;
+    let maxSpeed = result.maxSpeed;
+    let recovered = result.recoveries > 0;
+    if (outcome === Outcome.timeout && result.orbit.apoapsis > system.radius) {
+      // Bound by a hair: its orbit reaches past the edge of the system, hours out. It has left.
+      outcome = Outcome.escaping;
+    } else if (outcome === Outcome.timeout) {
+      // Bound and coming down, or grazing: coast on for one whole lap of the two-body orbit. A
+      // lap that comes round without touching anything repeats, so it is a true orbit.
+      report.settled += 1;
+      const orbit = result.orbit;
+      const body = system.bodies[orbit.body];
+      const a = (orbit.periapsis + orbit.apoapsis) / 2;
+      const lap = TAU * Math.sqrt((a * a * a) / (body.mu * tuning.gravity));
+      const settle = Math.ceil(Math.min(lap, options.settleMax) / tuning.h);
+      runFlight(world, lander, journey, none, settle, after);
+      outcome =
+        after.outcome === Outcome.timeout && lap <= options.settleMax
+          ? Outcome.orbit
+          : after.outcome;
+      if (after.maxSpeed > maxSpeed) maxSpeed = after.maxSpeed;
+      recovered = recovered || after.recoveries > 0;
+    }
 
     report.flights += 1;
-    report.outcomes[result.outcome] += 1;
-    if (result.maxSpeed > report.maxSpeed) report.maxSpeed = result.maxSpeed;
-    const recovered = result.recoveries > 0;
-    const overspeed = result.maxSpeed > tooFast;
+    report.outcomes[outcome] += 1;
+    if (maxSpeed > report.maxSpeed) report.maxSpeed = maxSpeed;
+    const overspeed = maxSpeed > tooFast;
     if (recovered) report.recoveries += 1;
     if (overspeed) report.overspeed += 1;
-    const failed =
-      recovered ||
-      overspeed ||
-      result.outcome === Outcome.nan ||
-      result.outcome === Outcome.timeout;
+    const failed = recovered || overspeed || outcome === Outcome.nan || outcome === Outcome.timeout;
     if (failed && report.worst.length < WORST_KEPT) report.worst.push(fuzzed);
   }
   return report;

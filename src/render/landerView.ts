@@ -8,8 +8,8 @@ import { THEME } from './theme';
 import { minScale } from './viewMaths';
 
 /** The hull's window: its centre's share of the hull radius above the centre, and its radius. */
-const WINDOW_UP = 0.18;
-const WINDOW_R = 0.4;
+const WINDOW_UP = 0.3;
+const WINDOW_R = 0.3;
 /** Where a leg leaves the hull, as shares of the hull radius across and down. */
 const LEG_ROOT_X = 0.55;
 const LEG_ROOT_Y = 0.55;
