@@ -57,12 +57,12 @@ Node is 22.13.0 in `.nvmrc`. `ws`, `wrangler` and Capacitor are added and pinned
 | Game | `src/game/` | `core/`, `net/` | The session, sector streaming, input controllers, the fixed-step clock, camera model, prediction, the scanner, HUD model, the app-level flow, finds, hints |
 | Render | `src/render/` | `core/`, `game/` (read only), PixiJS | Draws state. Owns no gameplay state |
 | UI | `src/ui/` | `game/`, Preact | DOM HUD, menus, the map's labels, settings, hints |
-| Platform | `src/platform/` | Capacitor, browser APIs | Storage, the WebSocket transport, haptics, audio session, lifecycle |
+| Platform (step 4) | `src/platform/` | Capacitor, browser APIs | Storage, the WebSocket transport, haptics, audio session, lifecycle |
 | App | `src/app/` | every layer under `src/`, plus `src/systems/` data | Bootstraps, owns the loop, wires layers together |
 | Server (step 6) | `server/` | `src/core/`, `src/net/`, Node built-ins, `ws`, the Workers runtime types | The room server's adapters |
 | Tools | `tools/` | `core/`, `net/`, system data, Node built-ins, npm packages other than PixiJS and Capacitor | The galaxy CLI and contact sheet, golden generator, validator CLI, replay CLI, autopilot CLI, bundle check |
 
-The enforcement is Planet Golf's, lifted in step 1: `eslint-plugin-boundaries` with the table held in three places (here, `eslint.config.js`, `tests/lint/boundaries.test.ts`), one `tsc` run per tsconfig so each kind of code is checked against only the globals it has, and the purity lint blocks for `core/` and `game/`. A layer is added to all three when its folder is created.
+The enforcement is Planet Golf's, lifted in step 1: `eslint-plugin-boundaries` with the table held in three places (here, `eslint.config.js`, `tests/lint/boundaries.test.ts`), one `tsc` run per tsconfig so each kind of code is checked against only the globals it has, and the purity lint blocks for `core/` and `game/`. A layer is added to all three when its folder is created: step 1 has `core`, `game`, `render`, `ui`, `app`, `src/systems` (data), `tools` and `tests`. The hot-path files whose functions may not allocate (outside functions named `create*`) are `step.ts`, `collide.ts`, `bodies.ts`, `world.ts`, `predict.ts`, `events.ts`, `lander.ts`, `landing.ts` and `journey.ts` (`tests/lint/core-rules.test.ts`). Engine-dependent `Math` functions and `**` are banned in `core/` outside `maths.ts`.
 
 ## Folder structure
 
@@ -84,7 +84,7 @@ src/
              planetView.ts  background.ts  starView.ts  blackHoleView.ts
              atmosphereView.ts  gateView.ts  padView.ts  landerView.ts  flameView.ts
              wreckView.ts  trailView.ts  predictionView.ts  overlayView.ts
-             glowTexture.ts  viewMaths.ts  mapView.ts (4)
+             glowTexture.ts  viewMaths.ts  viewParts.ts  mapView.ts (4)
   ui/        hud.tsx  hudSignals.ts  strings.ts  format.ts  styles.ts
              components/  sheets/ (4)
   platform/  storage.ts (4)  socket.ts (6)
@@ -96,7 +96,7 @@ src/
 server/      (6)
 tools/       validate-systems.ts  check-bundle.ts  golden.ts (2)  replay.ts (2)
              galaxy.ts (3)  autopilot.ts (5)
-tests/       core/  game/  app/  render/  ui/  lint/  tools/  e2e/  helpers/
+tests/       core/  game/  app/  render/  ui/  lint/  tools/  systems/  e2e/  helpers/
              fixtures/systems/  golden/ (2)
 ```
 
@@ -138,7 +138,7 @@ New here:
 
 ## End-to-end tests
 
-Planet Golf's three targets (`dev`, `e2e`, `build`), its projects (phone portrait by touch, desktop by mouse and keyboard, phone landscape smoke) and the test hook that exists only in dev and `--mode e2e` builds. Step 1 lifts the harness with one smoke spec, and each step adds what it built. In the cloud container run `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e`.
+Planet Golf's three targets (`dev`, `e2e`, `build`), its projects (phone portrait by touch, desktop by mouse and keyboard, phone landscape smoke) and the test hook, `window.__GL_TEST__`, that exists only in dev and `--mode e2e` builds (`tools/check-bundle.ts` fails a production build that holds its name). Step 1 lifts the harness with one smoke spec, and each step adds what it built. CI runs the `e2e` and `build` targets, one job each with no shards; `dev` is a local gate. The ports are Planet Golf's plus 100 (dev 5473, e2e 4573, build 4673). In the cloud container run `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e`.
 
 ## Persistence (step 4)
 

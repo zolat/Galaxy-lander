@@ -21,7 +21,7 @@ Planet Golf sends engine-dependent maths through one file so that cross-device r
 Steps 1 to 4 run on one device and use Planet Golf's `maths.ts` as it is (engine aliases, with every other use banned by lint). The change below lands in step 5 at the latest, before anything is shared between devices.
 
 - `src/core/maths.ts` implements `sin`, `cos`, `atan2`, `exp` and `pow` in plain arithmetic (`+ - * /`, `Math.sqrt`, `Math.floor`, `Math.abs`), which the language specifies exactly, and JavaScript never fuses a multiply and an add. Every function on Planet Golf's ban list (`sin`, `cos`, `tan`, the inverse and hyperbolic functions, `exp`, `expm1`, the logarithms, `pow`, `hypot`, `cbrt`) and `**` is a lint error everywhere in `core/`, `maths.ts` included.
-- Accuracy target: within 1e-12 of the true value over the ranges the core uses. Exactness to the last bit against the true value does not matter. Sameness on every engine does. The ranges are written down: a rail's angle grows with time, so `bodiesAt` reduces it to one turn with whole-number arithmetic on the tick before it reaches `sin` and `cos`.
+- Accuracy target: within 1e-12 of the true value over the ranges the core uses. Exactness to the last bit against the true value does not matter. Sameness on every engine does. The ranges are written down: a rail's angle grows with time, so `bodiesAt` will reduce it to one turn with whole-number arithmetic on the tick before it reaches `sin` and `cos` (lifted as it is in step 1, which passes the angle straight through; `// OPEN:` in `bodies.ts`).
 - Planet Golf aliases the engine's functions on purpose: its `maths.ts` notes that a float passed through a function written in the repo can be boxed when the call is not inlined, and the hot path may not allocate. So the new `maths.ts` comes with a benchmark and the allocation test on it (millions of `bodiesAt` and step calls, at most 2 garbage collections) before the build moves onto it. The step calls `sin` and `cos` of the heading once a tick and reuses the pair.
 - `tests/core/maths.test.ts` holds a table of inputs with the exact bit pattern of each result. `tests/e2e/determinism.spec.ts` runs the same table, and a set of recorded runs, in Chromium, WebKit and Firefox and compares state hashes with Node's.
 - Nothing in `core/` reads the clock or `Math.random`. The RNG (mulberry32) and the hashes are integer arithmetic.
@@ -50,7 +50,7 @@ The plan, to be settled by play in steps 1 and 2:
 
 These behave exactly as in Planet Golf, and `docs/08-planet-golf-lineage.md` lists the files:
 
-- **Bodies on rails.** State for one instant is a `Float64Array` of `[x, y, vx, vy]` per body, filled by `bodiesAt(level, tuning, tick, out)` from the tick alone. A negative tick is valid and is used for the countdown. Kinds: planet, sun, black hole, anchor.
+- **Bodies on rails.** State for one instant is a `Float64Array` of `[x, y, vx, vy]` per body, filled by `bodiesAt(system, tuning, tick, out)` from the tick alone. A negative tick is valid and is used for the countdown. Kinds: planet, sun, black hole, anchor.
 - **Gravity.** Every body but anchors pulls `mu / max(d^2, soft2)`. The dominant body is the one with the largest `mu / d^2`.
 - **Atmosphere.** Inside a shell, drag `kd * (v - vBody)`, with `kd` rising linearly from 0 at the top to the authored `drag` at the nominal radius.
 - **Terrain.** A closed polyline per planet built once at compile: samples, seeded noise, authored features, painted zones, shaped runs. Liquids sit in a basin with a bank. Flats are exactly level.
@@ -125,7 +125,7 @@ There is no rest rule. A lander is down the tick its touchdown is judged good.
 
 ### The query
 
-Per near planet, in the body's frame, Planet Golf's `queryTerrain` is run for each disc in a fixed order: the hull, the left foot, the right foot. It is lifted with its guarantees (the liquid test, the radial failsafe that must never run, the closest point over a window of segments) and takes the disc's radius as an argument. Each query gives a surface, a normal and a penetration, or no contact.
+Per near planet, in the body's frame, Planet Golf's `queryTerrain` is run for each disc in a fixed order: the hull, the left foot, the right foot. It is lifted with its guarantees (the liquid test, the radial failsafe that must never run, the closest point over a window of segments) and takes the disc's radius in its query record (`q.r`, set by the caller before the call: on the hot path no float crosses a call, so the radius travels in the record as the position does). Each query gives a surface, a normal and a penetration, or no contact.
 
 ### The judgement (`core/landing.ts`)
 
@@ -172,7 +172,7 @@ First-guess limits:
 
 Planet Golf's proof is for a disc: a disc of radius `r` that moves less than `r` plus the skin between tests must overlap the ground before its centre crosses it. A point has no such proof (it can pass clean through a narrow peak between two tests), which is why the feet are discs and not points.
 
-The proof is carried over disc by disc. `resolveTuning` holds Planet Golf's invariants with the smallest disc's radius (the foot's 3 u) in place of the ball's 5 u: the travel per sub-move, the turn's sweep at the reach, a rubber rebound and the rail's closing speed together stay under the foot's radius plus the skin. That means more sub-moves than Planet Golf near a planet at speed (at the first guesses about 1.2 u a move, so three moves a tick at 300 u/s), which is cheap. the step's contract writes the bound out, and `tests/core/tunnel.test.ts` throws landers at every planet of the home and fixture systems at every heading and spin, as Planet Golf throws balls. The validator's `speed-bound` rule is recomputed with the speed a full tank can add.
+The proof is carried over disc by disc. `resolveTuning` holds Planet Golf's invariants with the smallest disc's radius (the foot's 3 u) in place of the ball's 5 u: the travel per sub-move (`contact.maxTravelFrac` 0.4 of it, 1.2 u, with the turn's sweep at the reach counted inside it by the step's choice of sub-moves), a bounce (rubber's, or 1 for a foot that skims solid ground and keeps its speed along it) and the rail's closing speed together stay under the foot's radius plus the skin: `1.2 * max(1, rubberBounce) + railTravelMax < 3 + skin`, and in the sharpest allowed corner `0.4 * max(1, rubberBounce) / cos(maxConcaveKinkDeg) < 1`. Each terrain's search window is built for the largest disc (the hull). That means more sub-moves than Planet Golf near a planet at speed (about three moves a tick at 300 u/s), which is cheap. These invariants were written with the world half in step 1, and the step and the landing rule own them: the step's contract checks them against the step as built and writes the bound out, and `tests/core/tunnel.test.ts` throws landers at every planet of the home and fixture systems at every heading and spin, as Planet Golf throws balls. The validator's `speed-bound` rule is recomputed with the speed a full tank can add.
 
 ## The journey (`core/journey.ts`)
 
