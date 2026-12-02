@@ -1,6 +1,15 @@
 # Galaxy Lander: Multiplayer
 
-Status: a plan (1 December 2026). Built in M4 on foundations laid from M1. The first and only mode is a race.
+Status: a plan for step 6, written on 1 December 2026 for races and kept after the pivot of 2 December because almost none of it depended on tracks. It is read again, and made true to the galaxy, when the build reaches step 6.
+
+## What the pivot changes here
+
+- **The room is an expedition, not a race.** The room shares the galaxy's seed and a clock. Everyone lifts off from home at GO and flies for a set time (first guess ten minutes). The furthest banked distance at the deadline tick wins. Where this document says "finish", read "the deadline", and where it says "finish tick", read "banked distance at the deadline".
+- **Nothing is picked but a length.** There is no track, so `pick` carries the expedition's length in ticks and the seed, and what every racer must share is the protocol version, the config hash (which covers the generator's rules) and the seed.
+- **A room's expedition does not touch the player's own journey.** It starts from home on the room's clock, and its checkpoint, best and finds are the room's, not the save's.
+- **Fairness is the same problem.** A score is what was banked by a tick, so the tick must follow the shared clock, exactly as below.
+- **Marks in the shared galaxy** (a friend's furthest pad on your map) are a later, cheaper kind of playing together that needs a small store and no room.
+- Milestone numbers below (M1 to M5) are the race plan's. The foundations they name are now: deterministic maths (step 5), banking in the core (step 1), hop records (step 2).
 
 ## The idea in one paragraph
 

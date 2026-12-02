@@ -1,6 +1,10 @@
 # Galaxy Lander: Lineage from Planet Golf
 
-Status: a plan (1 December 2026). This is the list M0 works from. After M0 it is the record of what came from where.
+Status: written on 1 December 2026 for the race plan, and still the list to lift by after the pivot of 2 December, with three changes of reading:
+
+- **Lift on demand.** Files come over when a step needs them (`07-build-plan.md`), not all in one go. The "Lifted so far" table at the end is the record.
+- **Names.** Where this list says track, read system (`src/systems/`, `core/system.ts`). `route.ts` is `journey.ts`. Series, medals and rings are gone. `sector.ts`, `generate.ts` and `names.ts` are new.
+- **Maths.** `maths.ts` is lifted as it is (engine aliases) in step 1 and rewritten in plain arithmetic in step 5.
 
 ## The source
 
@@ -115,3 +119,11 @@ Copy the file and its tests, rename golf words (level to track where it is the f
 ## Carrying a fix between the two
 
 A bug found in a lifted file here is likely in Planet Golf too, and the other way round. When one is fixed, note it in the milestone summary with the file and the commit, so it can be carried across by hand when the other repo is next worked on. Nothing is synced automatically.
+
+## Lifted so far
+
+One row a step, filled in when the step closes: what came over, from which commit, and what was changed on the way.
+
+| Step | Lifted | Changed on the way |
+|---|---|---|
+| (none yet) | | |

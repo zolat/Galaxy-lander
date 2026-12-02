@@ -1,96 +1,88 @@
 # Galaxy Lander
 
-A lunar lander game set in Planet Golf's world of small planets. You fly a lander by turning it and firing its engine, gravity from every body bends your path, and you set it down softly on a pad. The first mode is a race: take off, fly the route, land on the finish pad, fastest time wins. It can be raced alone against the clock and a ghost, or live against other players.
+A lunar lander game in a galaxy with no edge, set in Planet Golf's world of small planets. You fly a lander by turning it and firing its engine, gravity from every body bends your path, and you set it down softly on a pad. From a home pad you hop from system to system, refuelling as you go. The world is generated from a seed. The score is the distance from home of the furthest pad you have landed on.
 
-**Status: planned, not built (1 December 2026).** This repo holds the plan only. The docs below are the spec to build to. From M0 on they are kept true to what is built.
+**Status: built step by step** (the owner, 2 December 2026: exploration and distance in place of races, a generated world, and a build that goes iteratively with concerns settled as they come up). `docs/07-build-plan.md` has the steps, and `docs/steps/` a note for each one built. The docs are the spec for what is built and a sketch of what is not.
 
-Planet Golf (`zolat/space-golf`, commit `870c50d` on branch `claude/new-project-planning-urixw8`) is the worked example and the source of the world: its bodies on rails, gravity, terrain, atmospheres, wormholes, look and tooling. `docs/08-planet-golf-lineage.md` says what is lifted from it, what is changed and what is left behind.
+Planet Golf (`zolat/space-golf`, commit `870c50d` on branch `claude/new-project-planning-urixw8`) is the worked example and the source of the world: its bodies on rails, gravity, terrain, atmospheres, wormholes, look and tooling. `docs/08-planet-golf-lineage.md` says what is lifted from it.
 
 ## Read these first
 
 | Doc | Covers |
 |---|---|
-| `docs/01-game-design.md` | The game, the race rules, decisions proposed, scope, open questions |
-| `docs/02-architecture.md` | Stack, layers, folder structure, loop, state machines |
-| `docs/03-physics-spec.md` | The simulation: the world lifted from Planet Golf, the lander, the landing rule, determinism |
-| `docs/04-track-format.md` | Track JSON schema, pads, rings, medals, series, validation |
-| `docs/05-controls-and-ux.md` | Flying controls, camera, HUD, feedback, look |
-| `docs/06-multiplayer.md` | The race room, the protocol, sync, the server, tests, what is trusted |
-| `docs/07-build-plan.md` | Milestones, slices, testing, conventions, definition of done |
-| `docs/08-planet-golf-lineage.md` | File by file: lift, change, write new or drop |
+| `docs/01-game-design.md` | The game, the score, the rules, working defaults, open questions |
+| `docs/02-architecture.md` | Stack, layers, folder structure, the frame |
+| `docs/03-physics-spec.md` | The simulation: the world lifted from Planet Golf, the lander, the landing rule, the galaxy's needs |
+| `docs/04-galaxy-format.md` | Systems, sectors, the generator, validation |
+| `docs/05-controls-and-ux.md` | Flying controls, readouts, the scanner, camera, look |
+| `docs/06-multiplayer.md` | Playing together (step 6) |
+| `docs/07-build-plan.md` | The steps, gates, testing, conventions, risks |
+| `docs/08-planet-golf-lineage.md` | File by file: lift, change, write new or drop, and what has been lifted so far |
 
 ## Stack
 
-TypeScript (strict), PixiJS v8, Preact with signals for the DOM HUD, Vite, Vitest, Playwright, Capacitor 8 (iOS first, Android second). The same pinned versions as Planet Golf at the lift, recorded in `docs/02-architecture.md` at scaffold time. Multiplayer adds a small WebSocket room server whose logic is pure TypeScript in this repo.
+TypeScript (strict), PixiJS v8, Preact with signals for the DOM HUD, Vite, Vitest, Playwright, Capacitor 8 later (iOS first, Android second). Exact versions are pinned in `package.json` and listed in `docs/02-architecture.md`.
 
 ## Hard rules
 
-1. `src/core/` is pure TypeScript. No DOM, no PixiJS, no Capacitor, no `Math.random`, no `Date`. It runs headless in Node, in a browser and in a server worker.
-2. The core is bit-identical on every JavaScript engine. `sin`, `cos`, `atan2`, `exp` and `pow` are our own arithmetic in `src/core/maths.ts`, and the engine's versions are banned in `core/`. A recorded run replays to the same bits on a phone, a desktop and the server.
-3. One step function moves a lander. Play, the trajectory preview, ghosts replayed from inputs, the autopilot, the fuzz and the server's replay check all call it. Never write a second, cheaper integrator.
-4. The world is a formula of the tick. Bodies sit on rails, and a race's clock is the world's tick counted from GO. Nothing in `core/`, `game/` or `net/` reads a wall clock: time is passed in.
-5. Landers never touch one another. Every racer flies alone in the same world, and other racers are drawn as ghosts. This is what keeps multiplayer simple and fair, so do not add lander to lander contact without the owner's word.
-6. PixiJS imports are allowed only under `src/render/` and `src/editor/view/`. Game state never lives in display objects.
-7. Physics numbers live in `src/core/config.ts` (hashed). Feel, display, save and network numbers live in `src/core/feel.ts` (not hashed). No magic numbers in systems.
-8. Tracks are data (`src/tracks/*.json`), validated against the schema on load. No track logic in code.
-9. `src/net/` is pure: the protocol, the room and the client's sync are state machines fed with messages and times. Sockets live in `src/platform/` and `server/`.
+1. `src/core/` is pure TypeScript. No DOM, no PixiJS, no Capacitor, no `Math.random`, no `Date`. It runs headless in Node.
+2. The core must give the same bits on every JavaScript engine by the time anything is shared between devices (step 5 at the latest). Until then engine-dependent maths (`sin`, `cos`, `atan2`, `exp`, `pow`) goes through `src/core/maths.ts` and nowhere else, so the change is one file.
+3. One step function moves a lander. Play, the trajectory preview, the autopilot, the fuzz and a replay all call it. Never write a second, cheaper integrator.
+4. The world is a formula of the seed and the tick. What is in a sector comes from the seed and the sector's place. Where a body is comes from the tick. Nothing in `core/`, `game/` or `net/` reads a wall clock: time is passed in.
+5. Landers never touch one another. Do not add lander to lander contact without the owner's word.
+6. Distance is banked by landing on a pad. Nothing a lander does in the air scores.
+7. PixiJS imports are allowed only under `src/render/`. Game state never lives in display objects. PixiJS is never handed a world coordinate: drawing is relative to the camera's sector.
+8. Physics and generator numbers live in `src/core/config.ts` (hashed). Feel, display, save and network numbers live in `src/core/feel.ts` (not hashed). No magic numbers in systems.
+9. Systems are data, hand-made (`src/systems/*.json`) or generated, in one format, validated the same way. No level logic in code.
 10. Nothing personal is stored or sent: no account, no email, no device id, no free text shown to strangers.
-11. The level editor is dev-only and must not ship in store builds.
-12. Australian English in all user-facing copy. No em dashes.
+11. Australian English in all user-facing copy. No em dashes.
 
 ## Commands
 
-None exist yet. Each arrives with the milestone named (`docs/07-build-plan.md`).
-
 | Command | From | Does |
 |---|---|---|
-| `npm run dev` | M0 | Game with hot reload |
-| `npm test` | M0 | Vitest: unit, physics properties, fuzz, regression goldens, track validation, net |
-| `npm run lint` / `typecheck` / `format:check` / `check` | M0 | As in Planet Golf: layer boundaries, one `tsc` run per tsconfig, Prettier, and all of them with test and build |
-| `npm run e2e` | M0 | Playwright: phone viewports by touch, a desktop viewport by mouse and keyboard. In the Claude Code cloud container run it as `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e` and do not run `playwright install` |
-| `npm run build` | M0 | Production web build. Fails if editor code or the test hook is in it |
-| `npm run tracks` | M1 | Track validator on every track file and every series. `--strict`, `--probe` |
-| `npm run autopilot` | M1 | Headless autopilot across every track: time, fuel and outcome per track. Exits 1 if a track is not finished. `--track <id>`, `--seeds N`, `--json` |
-| `npm run golden` | M1 | Replays the regression goldens and says what differs. `--write` records them again |
-| `npm run replay` | M1 | Replays a run record headless and prints its finish tick and state hash: `-- <file>` |
-| `npm run format-track` / `track-check` | M3 | The track kit: canonical form, and one track held to a series track's standard |
-| `npm run server` | M4 | The room server on Node for local play and tests |
-| `npm run editor` | M5 | Track editor (dev server, desktop browser) |
-| `npm run ios` / `npm run android` | M6 | Build, `cap sync`, open the native project |
+| `npm run dev` | Step 1 | Game with hot reload. `npm run dev -- --host` also serves it to a phone on the same network |
+| `npm test` | Step 1 | Vitest: unit, physics properties, fuzz, system validation |
+| `npm run lint` / `typecheck` / `format:check` | Step 1 | ESLint with layer boundaries, one `tsc` run per tsconfig, Prettier |
+| `npm run check` | Step 1 | Lint, format check, typecheck, test and build in one go |
+| `npm run e2e` | Step 1 | Playwright. In the Claude Code cloud container (the folder `/opt/pw-browsers` exists) run it as `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e` and do not run `playwright install`. On your own machine run `npx playwright install chromium` once and leave `PW_CHROMIUM_PATH` unset |
+| `npm run build` | Step 1 | Production web build. Fails if the test hook is in it |
+| `npm run systems` | Step 1 | The validator on every hand-made system file |
+| `npm run golden` | Step 2 | Replays the regression goldens and says what differs. `--write` records them again |
+| `npm run galaxy` | Step 3 | Generates a region headless and reports on it. `--check` validates it, `--sheet <file>` writes a contact sheet |
+| `npm run autopilot` | Step 5 | Flies a sample of generated hops and reports how many land |
+| `npm run server` | Step 6 | The room server on Node for local play and tests |
+
+A command that does not exist yet is not a stub: it is added by its step.
 
 ## Working agreements
 
-These are Planet Golf's, as the owner set them on 1 December 2026, carried over. The owner may change them for this repo.
-
-- Work one milestone at a time (`docs/07-build-plan.md`). Do not start M2 until M1's core tests are green.
-- The docs are the spec. Where they are silent, Planet Golf is a sensible default, not a requirement. Where a better design exists, take it and say so in the milestone summary.
-- When the build departs from a doc, update the doc in the same change.
-- When something is listed under Open questions, do not decide it silently. Build the simplest version, mark it `// OPEN:` and list it in the milestone summary.
-- Run `npm test` and `npm run autopilot` before saying a milestone is done.
-- Work is cut into slices: a whole feature, layer or removal, about half a day of agent work, set out by its end state, by who owns which files and by its gates. Inside a slice several builders work side by side in one working tree on files that do not overlap. A slice ends with one close and one check by an independent verifier who built none of it.
-- Design as lightly as the decision allows: one designer and one critic for ordinary work. Several independent proposals and a judge are for decisions with real alternatives, or where a mistake would be costly and hard to see later.
-- A build contract (`docs/design/`) gives the end state, the ownership and the gates of a slice or a milestone. Once built it is a record. The numbered docs are the spec, and they are kept true.
-- A milestone closes with one playtest pass and one review, their findings fixed in one batch and checked once.
+- **Build in steps** (the owner, 2 December 2026). A step is the smallest slice that ends in something the owner can fly, set out in `docs/07-build-plan.md`. Work one step at a time.
+- **Play decides.** Where a question is open, build the simplest version that can be played, mark it `// OPEN:` and list it in the step's note. Do not settle it on paper, and do not decide it silently.
+- **A step ends with:** `npm run check` and the e2e green, a note in `docs/steps/<n>-<name>.md` (what was built, what was found, the open items touched, what the owner should try), and the numbered docs made true to what was built.
+- **The plan past the next step is a sketch.** Redraw it from what the last step taught. Do not build ahead of it.
+- **Lift on demand** from Planet Golf: a file comes over with its tests when a step needs it, and `docs/08-planet-golf-lineage.md` records it.
+- **Harden when a thing has settled.** Safety tests (no tunnelling, no NaN, a replay that matches) come with the code they protect. Goldens wait for the feel check. The cross-engine maths waits for step 5.
+- The docs are the spec. Where they are silent, Planet Golf is a sensible default, not a requirement. Where a better design exists, take it and say so in the step's note.
+- Inside a step several builders may work side by side in one working tree on files that do not overlap, against shared types written out first. The step ends with one close and one check by a verifier who built none of it.
+- Design as lightly as the decision allows: one designer and one critic for ordinary work.
 
 ## Agent models and effort
 
-When work is fanned out to sub-agents or workflows, pick the model and the effort per agent. Most work goes to `opus`. The top tier is kept for coordination and for the few places where a subtle mistake costs the most and tests are least likely to catch it.
+When work is fanned out to sub-agents, pick the model and the effort per agent. Most work goes to `opus`. The top tier is kept for coordination and for the few places where a subtle mistake costs the most and tests are least likely to catch it. This table is Planet Golf's (the owner, 1 December 2026), carried over.
 
 | Kind of work | Model | Effort |
 |---|---|---|
 | Coordination: the main session that plans, launches and checks the work | Top tier | Session setting |
-| The step function, contact and the landing rule (`src/core/step.ts`, `collide.ts`, `landing.ts`), and the deterministic maths (`maths.ts`): build | `opus` | xhigh |
+| The step function, contact and the landing rule (`src/core/step.ts`, `collide.ts`, `landing.ts`): build | `opus` | xhigh |
 | The same: verify | Top tier | high |
-| Client sync and the race clock (`src/net/clockSync.ts`, `snapshots.ts`, `src/game/clock.ts`): verify | Top tier | high |
-| Other core logic (route rules, run records, prediction, autopilot, fuzz, validator, goldens): build and verify | `opus` | high |
-| Net protocol and room, game, render, UI, editor, native, server adapters, tooling: build and verify | `opus` | high |
-| Milestone review: one finder for physics and numerics, one for controls and feel, one for multiplayer fairness | Top tier | high |
-| Milestone review: every other finder, and all sceptics | `opus` | high |
-| Playtest pass before a build is handed to the owner | Top tier | high |
-| Design panels and spikes: the independent proposals | `opus` | high |
-| Design panels and spikes: judging and the final synthesis | Top tier | high |
-| Closing a slice | `opus` | high |
-| Verifying a slice as a whole | The tier of the riskiest thing in it | high |
+| The generator and the active set (`src/core/generate.ts`, `sector.ts`, `world.ts`): verify | Top tier | high |
+| Other core logic: build and verify | `opus` | high |
+| Game, render, UI, net, server, native, tooling: build and verify | `opus` | high |
+| Playtest pass before a build is handed to the owner: flies it in a browser and reads the screenshots | Top tier | high |
+| Design proposals | `opus` | high |
+| Judging proposals, and the final synthesis | Top tier | high |
+| Closing a step | `opus` | high |
 | Docs passes (make the docs match the code) | `sonnet` | medium |
 
 - "Top tier" is the most capable model available, normally the session's own: leave the model unset so the agent inherits it.

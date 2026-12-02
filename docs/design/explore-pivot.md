@@ -1,6 +1,6 @@
 # Exploring a pivot: an endless galaxy in place of races
 
-Status: an exploration (2 December 2026), on the owner's question. Nothing here is decided, and the numbered docs still describe the race plan. If the owner takes the pivot, docs 01, 03, 04, 06 and 07 are rewritten from this note and it becomes a record.
+Status: a record. The owner took the pivot on 2 December 2026 ("Let's execute on the pivot. We can address these concerns as we go and build more iteratively"). The numbered docs were rewritten from this note the same day, with each fork's recommendation as a working default to be changed by play. This note is not kept true.
 
 ## The pivot
 
