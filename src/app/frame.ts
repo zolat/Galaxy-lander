@@ -75,20 +75,29 @@ export function readSafe(hudRoot: HTMLElement): Insets {
  * The viewport the camera fits: the stage's size, less the safe areas and the HUD's reserves at
  * the top (the status chip) and the bottom (the hint, the descent panel and the fuel bar). A
  * short screen (a phone on its side) has the compact HUD, one row at the bottom, and smaller
- * reserves to match.
+ * reserves to match. With the touch keys on screen (`touch`) the touch reserves apply.
  */
-export function readViewport(stage: HTMLElement, hudRoot: HTMLElement, feel: Feel): Viewport {
+export function readViewport(
+  stage: HTMLElement,
+  hudRoot: HTMLElement,
+  feel: Feel,
+  touch = false,
+): Viewport {
   const rect = stage.getBoundingClientRect();
   const safe = readSafe(hudRoot);
   const hud = feel.hud;
   const compact = rect.height < hud.compactBelowPx;
+  const touchTop = compact ? hud.compactTouchTopReservePx : hud.touchTopReservePx;
+  const touchBottom = compact ? hud.compactTouchBottomReservePx : hud.touchBottomReservePx;
   return {
     w: rect.width,
     h: rect.height,
     insets: {
-      top: safe.top + (compact ? hud.compactTopReservePx : hud.topReservePx),
+      top: safe.top + (touch ? touchTop : compact ? hud.compactTopReservePx : hud.topReservePx),
       right: safe.right,
-      bottom: safe.bottom + (compact ? hud.compactBottomReservePx : hud.bottomReservePx),
+      bottom:
+        safe.bottom +
+        (touch ? touchBottom : compact ? hud.compactBottomReservePx : hud.bottomReservePx),
       left: safe.left,
     },
   };

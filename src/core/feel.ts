@@ -289,6 +289,15 @@ export interface Feel {
     readonly compactBelowPx: number;
     readonly compactTopReservePx: number;
     readonly compactBottomReservePx: number;
+    /**
+     * The reserves with the stopgap touch keys on screen: the readouts move to the top under the
+     * chip and its buttons, and the big throttle button takes the bottom. On a short screen the
+     * readouts share the top row and the buttons sit in the corners.
+     */
+    readonly touchTopReservePx: number;
+    readonly touchBottomReservePx: number;
+    readonly compactTouchTopReservePx: number;
+    readonly compactTouchBottomReservePx: number;
     /** Fuel shares below this show as low. */
     readonly fuelLowFrac: number;
   };
@@ -354,6 +363,10 @@ export const FEEL: Feel = frozenCopy<Feel>({
     compactBelowPx: 520,
     compactTopReservePx: 36,
     compactBottomReservePx: 64,
+    touchTopReservePx: 168,
+    touchBottomReservePx: 116,
+    compactTouchTopReservePx: 72,
+    compactTouchBottomReservePx: 24,
     fuelLowFrac: 0.2,
   },
   trail: { capacity: 360, everyTicks: 4 },

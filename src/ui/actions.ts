@@ -1,4 +1,4 @@
-import type { Command, KnobDef, KnobId } from '../game/types';
+import type { Command, KeySample, KnobDef, KnobId } from '../game/types';
 
 /** What the Tuning panel shows: each slider and its value now. */
 export interface DevSnapshot {
@@ -12,5 +12,7 @@ export interface DevSnapshot {
  */
 export interface HudActions {
   send(cmd: Command): void;
+  /** A key sample, as if the keyboard had sent it: the on-screen touch keys' way in. */
+  key(sample: KeySample): void;
   devSnapshot(): DevSnapshot;
 }

@@ -38,7 +38,7 @@ interface Built {
 
 /**
  * Boots step 1: the home system compiled and validated, a game with the lander on its home pad,
- * the renderer, the DOM HUD, the keys, and the frame loop that runs the game's clock and draws it.
+ * the renderer, the DOM HUD, the keys (and on a touch screen the stopgap touch keys), and the frame loop that runs the game's clock and draws it.
  * Then the test hook where the build has one, and the listeners for resize and visibility.
  */
 async function boot(built: Built): Promise<void> {
@@ -46,7 +46,10 @@ async function boot(built: Built): Promise<void> {
   const stageEl = requireElement('stage');
   const hudEl = requireElement('hud');
   // Before the renderer, so a system that does not load shows its error on a page with no canvas.
-  const host: Host = createHost(readViewport(stageEl, hudEl, FEEL));
+  // A phone or a tablet: its primary pointer is coarse, so the on-screen touch keys show from the
+  // start. Otherwise they show at the first touch seen.
+  const coarse = win.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const host: Host = createHost(readViewport(stageEl, hudEl, FEEL, coarse));
   const renderer = await createRenderer(stageEl);
   built.renderer = renderer;
   renderer.loadSystem(host.system);
@@ -66,9 +69,11 @@ async function boot(built: Built): Promise<void> {
     hudEl,
     {
       send: (cmd) => frames.push(cmd),
+      key: (sample) => input.push(sample),
       devSnapshot: () => devSnapshot(host.game),
     },
     host.game.hud,
+    coarse,
   );
   built.hud = hud;
 
@@ -82,9 +87,19 @@ async function boot(built: Built): Promise<void> {
   };
 
   const resize = (): void => {
-    setViewport(host.game, readViewport(stageEl, hudEl, FEEL));
+    setViewport(host.game, readViewport(stageEl, hudEl, FEEL, hud.touch.value));
     draw(0);
   };
+  // The first touch shows the touch keys, and the camera makes room for them.
+  win.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType !== 'touch' || hud.touch.value) return;
+      hud.touch.value = true;
+      resize();
+    },
+    { capture: true },
+  );
 
   const clock = createFrameClock(CONFIG.sim.h, LOOP.maxSteps, LOOP.maxFrameSeconds);
   resize();

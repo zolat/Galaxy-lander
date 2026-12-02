@@ -29,6 +29,8 @@ Both are built behind one controller interface, switchable from the Tuning panel
 
 **Stick.** One thumb anywhere on the play area: the direction from where it landed to where it is now is where the lander should point, and how far it is dragged is the throttle. The controller turns the lander towards that direction at the turn rate, with a proportional ease near the target so it does not hunt. It needs one thumb, it works the same on the underside of a planet, and it hides the turn rate from the player.
 
+**Stopgap touch keys (step 1).** So step 1 can be flown on a phone before the two schemes exist, on-screen keys show when the primary pointer is coarse or once a touch is seen (`ui/components/TouchKeys.tsx`, `game/input/touchKeys.ts`). Two turn buttons at the bottom left, a large throttle button with a half throttle button beside it at the bottom right, and respawn and Tuning at the top right, each at least 56 px. A flying button is the keys it stands for: a press pushes their key downs through the input adapter and a release, a cancel or a finger sliding off pushes the ups, so the key controller sees one kind of input. Each button holds its own pointer, so a turn and the throttle work at once. With the keys on screen the descent panel and the fuel bar move to the top under the status chip (on a phone on its side, into the top row), the key hint names the buttons, and the camera keeps the touch reserves of `FEEL.hud`. `// OPEN:` a stopgap: step 2's schemes replace it.
+
 Either way: touch sizes are config per kind of input, a left-handed setting mirrors the layout, and a second finger on the play area that is not on a control is a pinch (zoom and pan), as in Planet Golf.
 
 ## What the screen tells you

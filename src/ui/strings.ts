@@ -46,6 +46,20 @@ export const STRINGS = Object.freeze({
   'toast.blackhole': 'SWALLOWED BY THE BLACK HOLE',
 
   'hint.keys': '◀ ▶ or A D turn. ▲, W or Space fires, with Shift for half. R respawns.',
+  'hint.touch': '◀ ▶ turn. Hold ▲ to fire, ½ for half thrust. ↺ respawns.',
+
+  'touch.left': 'Turn anticlockwise',
+  'touch.right': 'Turn clockwise',
+  'touch.throttle': 'Fire the engine',
+  'touch.half': 'Half thrust',
+  'touch.respawn': 'Respawn',
+  'touch.tuning': 'Tuning',
+  'touch.leftGlyph': '◀',
+  'touch.rightGlyph': '▶',
+  'touch.throttleGlyph': '▲',
+  'touch.halfGlyph': '½',
+  'touch.respawnGlyph': '↺',
+  'touch.tuningGlyph': '⚙',
 
   'dev.title': 'Tuning',
   'dev.reset': 'Reset',

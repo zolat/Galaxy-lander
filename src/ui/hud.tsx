@@ -6,6 +6,7 @@ import { DESCENT_CSS, DescentPanel } from './components/DescentPanel';
 import { DEV_PANEL_CSS, DevPanel } from './components/DevPanel';
 import { FUEL_CSS, FuelBar } from './components/FuelBar';
 import { STATUS_CSS, StatusChip } from './components/StatusChip';
+import { TOUCH_CSS, TouchKeys } from './components/TouchKeys';
 import { Toast } from './components/Toast';
 import { createSignals, type Signals } from './hudSignals';
 import { t } from './strings';
@@ -21,23 +22,30 @@ export interface Hud {
   readonly devVersion: Signal<number>;
   /** Whether the Tuning panel is open. */
   readonly devOpen: Signal<boolean>;
+  /**
+   * Whether the on-screen touch keys show: the app sets it from a coarse primary pointer at boot,
+   * and on the first touch it sees.
+   */
+  readonly touch: Signal<boolean>;
   /** Unmounts the tree, stops the effects, removes the stylesheet and the attributes it set. */
   destroy(): void;
 }
 
 /** The attributes the root effect writes on #hud, for CSS and for the end-to-end tests. */
-const ROOT_ATTRIBUTES = ['data-state', 'data-fuel', 'data-throttle'] as const;
+const ROOT_ATTRIBUTES = ['data-state', 'data-fuel', 'data-throttle', 'data-touch'] as const;
 
 function HudRoot({
   hud,
   actions,
   devVersion,
   devOpen,
+  touch,
 }: {
   readonly hud: Signals<HudModel>;
   readonly actions: HudActions;
   readonly devVersion: Signal<number>;
   readonly devOpen: Signal<boolean>;
+  readonly touch: Signal<boolean>;
 }) {
   return (
     <>
@@ -46,11 +54,14 @@ function HudRoot({
       </div>
       <Toast hud={hud} />
       <div class="hud-bottom">
-        {hud.hintOn.value ? <p class="hud-hint">{t('hint.keys')}</p> : null}
+        {hud.hintOn.value ? (
+          <p class="hud-hint">{t(touch.value ? 'hint.touch' : 'hint.keys')}</p>
+        ) : null}
         <DescentPanel hud={hud} />
         <FuelBar hud={hud} />
       </div>
       <DevPanel actions={actions} devVersion={devVersion} open={devOpen} />
+      <TouchKeys actions={actions} shown={touch} devOpen={devOpen} />
     </>
   );
 }
@@ -61,23 +72,33 @@ function HudRoot({
  * `initial` is the HUD model as the game derived it before the first frame: its values seed the
  * signals, and the app pushes each frame's values with pushSignals.
  */
-export function mountHud(root: HTMLElement, actions: HudActions, initial: HudModel): Hud {
+export function mountHud(
+  root: HTMLElement,
+  actions: HudActions,
+  initial: HudModel,
+  touchAtStart: boolean,
+): Hud {
   const doc = root.ownerDocument;
   const style = doc.createElement('style');
-  style.textContent = HUD_CSS + STATUS_CSS + FUEL_CSS + DESCENT_CSS + DEV_PANEL_CSS;
+  style.textContent = HUD_CSS + STATUS_CSS + FUEL_CSS + DESCENT_CSS + DEV_PANEL_CSS + TOUCH_CSS;
   doc.head.append(style);
 
   const hud = createSignals(initial, HUD_KEYS);
   const devVersion = signal(0);
   const devOpen = signal(false);
+  const touch = signal(touchAtStart);
 
   const disposeAttributes = effect(() => {
     root.setAttribute('data-state', hud.state.value);
     root.setAttribute('data-fuel', String(Math.round(hud.fuelPct.value)));
     root.setAttribute('data-throttle', String(hud.throttle.value));
+    root.setAttribute('data-touch', String(touch.value));
   });
 
-  render(<HudRoot hud={hud} actions={actions} devVersion={devVersion} devOpen={devOpen} />, root);
+  render(
+    <HudRoot hud={hud} actions={actions} devVersion={devVersion} devOpen={devOpen} touch={touch} />,
+    root,
+  );
 
   let mounted = true;
   return {
@@ -85,6 +106,7 @@ export function mountHud(root: HTMLElement, actions: HudActions, initial: HudMod
     hud,
     devVersion,
     devOpen,
+    touch,
     destroy(): void {
       if (!mounted) return;
       mounted = false;
